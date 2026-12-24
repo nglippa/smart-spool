@@ -383,3 +383,52 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: safety.path).count == 3)
     }
 }
+
+/// Files written by real, notarized PrusaSlicer builds slicing a generated 20 mm cube.
+@Suite struct RealSlicerFixtureTests {
+    private func read(_ name: String) throws -> SliceMetadata {
+        try SliceReader.read(url: fixture(name), displayName: nil).metadata
+    }
+
+    @Test(arguments: ["2.9.8-plain.gcode", "2.9.8-binary.bgcode"])
+    func oneMaterial(name: String) throws {
+        let metadata = try read("prusaslicer-" + name)
+        #expect(metadata.slicerVersion == "2.9.8")
+        #expect(metadata.estimatedSeconds == 834)
+        #expect(metadata.tools.map(\.grams) == [Grams(milligrams: 4460)])
+        #expect(metadata.tools.first?.material == "PLA")
+        #expect(metadata.warnings.isEmpty)
+    }
+
+    @Test(arguments: ["2.9.8", "2.9.7"])
+    func twoMaterials(version: String) throws {
+        let metadata = try read("prusaslicer-\(version)-multi.gcode")
+        #expect(metadata.tools.map(\.grams) == [Grams(milligrams: 2190), Grams(milligrams: 2320)])
+        #expect(metadata.tools.map(\.material) == ["PLA", "PETG"])
+    }
+
+    @Test func noDensityMeansUnknownNotZero() throws {
+        let metadata = try read("prusaslicer-2.9.8-nodensity.gcode")
+        #expect(metadata.tools.map(\.grams) == [nil])
+        #expect(!metadata.warnings.isEmpty)
+    }
+
+    /// A half-copied file may be refused or be missing amounts, but never report different ones.
+    @Test(arguments: ["2.9.8-plain.gcode", "2.9.8-binary.bgcode"])
+    func truncationNeverInventsAnAmount(name: String) throws {
+        let whole = try Data(contentsOf: fixture("prusaslicer-" + name))
+        var random = SplitMix64(state: 5)
+        let cuts = (0..<300).map { _ in Int.random(in: 0..<whole.count, using: &random) }
+            + Array(max(0, whole.count - 3000)..<whole.count)
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent(name)
+        for cut in cuts {
+            try whole.prefix(cut).write(to: url)
+            guard let slice = try? SliceReader.read(url: url, displayName: nil) else { continue }
+            for grams in slice.metadata.tools.compactMap(\.grams) {
+                #expect(grams == Grams(milligrams: 4460), "cut at byte \(cut)")
+            }
+        }
+    }
+}
