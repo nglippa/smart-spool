@@ -1,0 +1,8 @@
+.DS_Store
+.serena/
+.build/
+build/
+dist/
+DerivedData/
+*.xcuserdatad/
+xcuserdata/

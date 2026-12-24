@@ -1,0 +1,186 @@
+import Foundation
+
+public struct JobImportResult: Sendable, Hashable {
+    public var job: PrintJob
+    /// `nil` when the file was already imported.
+    public var execution: PrintExecution?
+    public var isDuplicate: Bool { execution == nil }
+}
+
+extension InventoryStore {
+    /// Records a job. Importing never touches inventory.
+    public func addJob(_ job: PrintJob, state: ExecutionState = .imported) throws -> JobImportResult {
+        guard !state.isFinished else { throw InventoryError.invalid("New jobs cannot start out finished.") }
+        return try database.transaction {
+            if let hash = job.fileHash {
+                let existing = try database.scalar("SELECT data FROM jobs WHERE file_hash = ?", [.text(hash)])
+                if existing.blob != nil {
+                    return JobImportResult(job: try decode(PrintJob.self, existing), execution: nil)
+                }
+            }
+            try database.query(
+                "INSERT INTO jobs(id, file_hash, data) VALUES (?, ?, ?)",
+                [.uuid(job.id), job.fileHash.map { .text($0) } ?? .null, try encode(job)])
+            let execution = PrintExecution(jobID: job.id, state: state)
+            try insert(execution)
+            return JobImportResult(job: job, execution: execution)
+        }
+    }
+
+    /// Another physical print of the same file, tracked separately.
+    @discardableResult
+    public func printAgain(jobID: UUID) throws -> PrintExecution {
+        try database.transaction {
+            _ = try record(PrintJob.self, from: "jobs", id: jobID, named: "The print job")
+            let previous = try executions(of: jobID)
+            var execution = PrintExecution(
+                jobID: jobID, number: (previous.map(\.number).max() ?? 0) + 1, state: .planned)
+            execution.assignments = previous.max { $0.number < $1.number }?.assignments ?? []
+            try insert(execution)
+            return execution
+        }
+    }
+
+    public func assign(_ assignments: [ToolAssignment], to executionID: UUID) throws {
+        try database.transaction {
+            var execution = try storedExecution(executionID)
+            guard !execution.state.isFinished else {
+                throw InventoryError.invalid("Reopen this print before changing its spools.")
+            }
+            guard Set(assignments.map(\.tool)).count == assignments.count else {
+                throw InventoryError.invalid("Each tool can use only one spool.")
+            }
+            for assignment in assignments { _ = try liveSpool(assignment.spoolID) }
+            execution.assignments = assignments.sorted { $0.tool < $1.tool }
+            try write(execution)
+        }
+    }
+
+    /// Moves between unfinished states. Use `finish` to complete, fail or cancel.
+    public func setState(_ state: ExecutionState, of executionID: UUID, printerID: UUID? = nil, printerJobID: Int? = nil)
+        throws
+    {
+        try database.transaction {
+            var execution = try storedExecution(executionID)
+            guard execution.state != state else { return }
+            guard !state.isFinished, execution.state.canTransition(to: state) else {
+                throw InventoryError.invalidTransition(from: execution.state, to: state)
+            }
+            execution.state = state
+            if state == .printing {
+                execution.startedAt = Date()
+                execution.printerID = printerID
+                execution.printerJobID = printerJobID
+            }
+            try write(execution)
+        }
+    }
+
+    /// Records the outcome and deducts the confirmed filament in one transaction.
+    ///
+    /// Calling it again with the same outcome does nothing, so a double click or a repeated
+    /// notification can never deduct twice.
+    public func finish(
+        _ executionID: UUID, as outcome: ExecutionState, consumption: [Consumption], note: String = "",
+        date: Date = Date()
+    ) throws {
+        guard outcome.isFinished else { throw InventoryError.invalid("Choose completed, failed or canceled.") }
+        try database.transaction {
+            var execution = try storedExecution(executionID)
+            if execution.state == outcome { return }
+            guard execution.state.canTransition(to: outcome) else {
+                throw InventoryError.invalidTransition(from: execution.state, to: outcome)
+            }
+            guard Set(consumption.map(\.tool)).count == consumption.count else {
+                throw InventoryError.invalid("Each tool can be recorded only once.")
+            }
+            guard consumption.allSatisfy({ $0.grams >= .zero }) else {
+                throw InventoryError.invalid("Filament used cannot be negative.")
+            }
+            let job = try record(PrintJob.self, from: "jobs", id: execution.jobID, named: "The print job")
+            if outcome == .completed {
+                let recorded = Set(consumption.map(\.tool))
+                let missing = job.metadata.tools.filter { ($0.grams ?? .zero) > .zero && !recorded.contains($0.tool) }
+                if let first = missing.first {
+                    throw InventoryError.invalid("Choose a spool for tool \(first.tool + 1) before completing this print.")
+                }
+            }
+            for use in consumption where use.grams > .zero {
+                let spool = try liveSpool(use.spoolID)
+                try requireAvailable(use.grams, in: spool)
+                try post(
+                    LedgerEntry(
+                        spoolID: use.spoolID, kind: outcome == .completed ? .printCompleted : .printFailed,
+                        delta: -use.grams, basis: use.basis, date: date, note: job.name,
+                        executionID: executionID, tool: use.tool),
+                    key: "execution:\(executionID):\(execution.revision):\(use.tool)")
+            }
+            execution.assignments = consumption.map { ToolAssignment(tool: $0.tool, spoolID: $0.spoolID) }
+                .sorted { $0.tool < $1.tool }
+            execution.state = outcome
+            execution.finishedAt = date
+            execution.note = note
+            try write(execution)
+        }
+    }
+
+    /// Reverses a finished print's deductions and returns it to planned.
+    public func reopen(_ executionID: UUID) throws {
+        try database.transaction {
+            var execution = try storedExecution(executionID)
+            guard execution.state.isFinished else {
+                throw InventoryError.invalid("Only finished prints can be reopened.")
+            }
+            let open = try database.query(
+                """
+                SELECT e.id FROM ledger e WHERE e.execution_id = ? AND e.reverses_id IS NULL
+                AND NOT EXISTS (SELECT 1 FROM ledger r WHERE r.reverses_id = e.id)
+                """, [.uuid(executionID)])
+            for row in open {
+                guard let id = row[0].text.flatMap(UUID.init) else { continue }
+                try reverse(entryID: id, note: "Print reopened")
+            }
+            execution.state = .planned
+            execution.finishedAt = nil
+            execution.revision += 1
+            try write(execution)
+        }
+    }
+
+    /// Deletes a job that never affected inventory.
+    public func deleteJob(_ jobID: UUID) throws {
+        try database.transaction {
+            let used = try database.scalar(
+                "SELECT count(*) FROM ledger WHERE execution_id IN (SELECT id FROM executions WHERE job_id = ?)",
+                [.uuid(jobID)])
+            guard used.int == 0 else {
+                throw InventoryError.invalid(
+                    "This job has inventory history, so it is kept. Reopen its prints to return the filament.")
+            }
+            try database.query("DELETE FROM executions WHERE job_id = ?", [.uuid(jobID)])
+            try database.query("DELETE FROM jobs WHERE id = ?", [.uuid(jobID)])
+        }
+    }
+
+    // MARK: - Internals
+
+    private func storedExecution(_ id: UUID) throws -> PrintExecution {
+        try record(PrintExecution.self, from: "executions", id: id, named: "The print")
+    }
+
+    private func executions(of jobID: UUID) throws -> [PrintExecution] {
+        try database.query("SELECT data FROM executions WHERE job_id = ?", [.uuid(jobID)])
+            .map { try decode(PrintExecution.self, $0[0]) }
+    }
+
+    private func insert(_ execution: PrintExecution) throws {
+        try database.query(
+            "INSERT INTO executions(id, job_id, data) VALUES (?, ?, ?)",
+            [.uuid(execution.id), .uuid(execution.jobID), try encode(execution)])
+    }
+
+    private func write(_ execution: PrintExecution) throws {
+        try database.query(
+            "UPDATE executions SET data = ? WHERE id = ?", [try encode(execution), .uuid(execution.id)])
+    }
+}
