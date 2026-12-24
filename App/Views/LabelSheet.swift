@@ -55,7 +55,10 @@ enum LabelRenderer {
         line(
             [spool.material, "\(spool.diameterMM) mm"].joined(separator: " · "), size.height - inset - 38,
             .systemFont(ofSize: 8))
-        line(spool.productName, size.height - inset - 49, .systemFont(ofSize: 7))
+        // "PLA · 1.75 mm" is already printed above, so a product named only after its material adds nothing.
+        if spool.productName.caseInsensitiveCompare(spool.material) != .orderedSame {
+            line(spool.productName, size.height - inset - 49, .systemFont(ofSize: 7))
+        }
         line(spool.code, inset, .monospacedSystemFont(ofSize: 10, weight: .semibold))
     }
 
@@ -148,6 +151,7 @@ struct LabelSheet: View {
         }
         .padding(20)
         .frame(width: 480)
+        .modifier(ErrorAlert(inSheet: true))
         .onAppear { preview = spools.first.flatMap(LabelRenderer.png).flatMap(NSImage.init(data:)) }
     }
 

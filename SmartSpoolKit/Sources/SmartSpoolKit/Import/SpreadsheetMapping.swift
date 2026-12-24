@@ -3,7 +3,7 @@ import Foundation
 public enum SpreadsheetField: String, CaseIterable, Sendable, Identifiable {
     case manufacturer, productName, material, colorName, colorHex, diameter, originalWeight, remainingWeight,
         usedWeight, grossWeight, emptyWeight, price, currency, purchaseDate, openedDate, location, supplier,
-        productURL, lot, nozzleTemperature, bedTemperature, notes, quantity
+        productURL, lot, nozzleTemperature, bedTemperature, notes, quantity, lastDriedDate, archived
 
     public var id: String { rawValue }
 
@@ -32,6 +32,8 @@ public enum SpreadsheetField: String, CaseIterable, Sendable, Identifiable {
         case .bedTemperature: "Bed temperature"
         case .notes: "Notes"
         case .quantity: "Quantity"
+        case .lastDriedDate: "Last dried"
+        case .archived: "Archived"
         }
     }
 
@@ -82,6 +84,8 @@ public enum SpreadsheetField: String, CaseIterable, Sendable, Identifiable {
         case .bedTemperature: ["bed temperature", "bed temp", "bed"]
         case .notes: ["notes", "note", "comments", "comment", "remarks", "description"]
         case .quantity: ["quantity", "qty", "number of spools", "spools", "how many", "count"]
+        case .lastDriedDate: ["last dried", "last dried date", "date dried", "dried"]
+        case .archived: ["archived"]
         }
     }
 

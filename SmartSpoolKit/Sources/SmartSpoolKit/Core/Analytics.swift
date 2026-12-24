@@ -102,11 +102,30 @@ extension LibrarySnapshot {
     /// Consumption entries that have not been reversed, within `interval` when given.
     public func consumption(in interval: DateInterval? = nil) -> [LedgerEntry] {
         let reversed = reversedEntryIDs
-        let visible = Set(visibleSpools.map(\.id))
+        // Removed spools still count: the filament was used.
         return ledger.filter { entry in
-            entry.kind.isConsumption && !reversed.contains(entry.id) && visible.contains(entry.spoolID)
+            entry.kind.isConsumption && !reversed.contains(entry.id)
                 && (interval.map { entry.date >= $0.start && entry.date < $0.end } ?? true)
         }
+    }
+
+    /// Spools whose scale reading is newer than what this print deducted from them (or, if it never
+    /// deducted anything, newer than the job), so the reading may already include the print.
+    public func spoolsWeighedSince(executionID: UUID) -> (afterDeduction: Set<UUID>, afterCreation: Set<UUID>) {
+        let reversed = reversedEntryIDs
+        var deducted: Set<UUID> = []
+        var afterDeduction: Set<UUID> = []
+        var afterCreation: Set<UUID> = []
+        let created = executions.first { $0.id == executionID }?.createdAt ?? .distantFuture
+        for entry in ledger {
+            if entry.executionID == executionID && entry.kind.isConsumption {
+                deducted.insert(entry.spoolID)
+            } else if entry.kind == .weighing && !reversed.contains(entry.id) {
+                if deducted.contains(entry.spoolID) { afterDeduction.insert(entry.spoolID) }
+                if entry.date >= created { afterCreation.insert(entry.spoolID) }
+            }
+        }
+        return (afterDeduction, afterCreation)
     }
 
     public func cost(of entries: [LedgerEntry]) -> Money {

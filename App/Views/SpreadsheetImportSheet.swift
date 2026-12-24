@@ -10,6 +10,7 @@ struct SpreadsheetImportSheet: View {
     @State private var mapping: ColumnMapping?
     @State private var includeDuplicates = false
     @State private var failure: String?
+    @State private var isImporting = false
 
     private var sheet: SmartSpoolKit.Sheet? { sheets.indices.contains(sheetIndex) ? sheets[sheetIndex] : nil }
 
@@ -72,11 +73,12 @@ struct SpreadsheetImportSheet: View {
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Import \(count) Spool\(count == 1 ? "" : "s")") { run(chosen) }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(count == 0)
+                    .disabled(count == 0 || isImporting)
             }
             .padding(16)
         }
         .frame(width: 900, height: 600)
+        .modifier(ErrorAlert(inSheet: true))
         .task { await load() }
     }
 
@@ -163,6 +165,8 @@ struct SpreadsheetImportSheet: View {
     }
 
     private func run(_ rows: [ImportRow]) {
+        guard !isImporting else { return }
+        isImporting = true
         let spools = rows.flatMap(\.spools)
         let name = url.lastPathComponent
         let backups = model.paths.backups
@@ -183,6 +187,7 @@ struct SpreadsheetImportSheet: View {
                 model.notice = "Imported \(spools.count) spools. You can undo this import in Settings."
                 dismiss()
             }
+            isImporting = false
         }
     }
 }

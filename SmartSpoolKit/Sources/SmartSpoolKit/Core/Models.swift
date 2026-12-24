@@ -332,11 +332,14 @@ public struct Consumption: Hashable, Sendable {
     public var spoolID: UUID
     public var grams: Grams
     public var basis: Basis
-    public init(tool: Int, spoolID: UUID, grams: Grams, basis: Basis) {
+    /// The spool was weighed after this print, so record the use without changing what is left.
+    public var coveredByWeighing: Bool
+    public init(tool: Int, spoolID: UUID, grams: Grams, basis: Basis, coveredByWeighing: Bool = false) {
         self.tool = tool
         self.spoolID = spoolID
         self.grams = grams
         self.basis = basis
+        self.coveredByWeighing = coveredByWeighing
     }
 }
 

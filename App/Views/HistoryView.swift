@@ -115,7 +115,7 @@ struct HistoryView: View {
                 model.run { try await $0.reopen(id) }
             }
         } message: { _ in
-            Text("The filament is returned by adding reversing entries. The original record stays in the history.")
+            Text("The deduction is reversed with new entries and the original stays in the history. A spool weighed since keeps its weighed amount.")
         }
     }
 

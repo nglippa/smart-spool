@@ -130,18 +130,64 @@ func durationText(_ seconds: Int?) -> String {
 extension View {
     /// Standard sheet layout: content with a button row under a divider.
     func sheetButtons(
-        confirm: String, isDisabled: Bool = false, cancel: @escaping () -> Void, action: @escaping () -> Void
+        confirm: String, isDisabled: Bool = false, cancel: @escaping () -> Void,
+        action: @escaping @MainActor () async -> Void
     ) -> some View {
         VStack(spacing: 0) {
             self
             Divider()
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel, action: cancel).keyboardShortcut(.cancelAction)
-                Button(confirm, action: action).keyboardShortcut(.defaultAction).disabled(isDisabled)
-            }
-            .padding(16)
+            SheetButtonRow(confirm: confirm, isDisabled: isDisabled, cancel: cancel, action: action)
         }
+        .modifier(ErrorAlert(inSheet: true))
+    }
+}
+
+private struct SheetButtonRow: View {
+    var confirm: String
+    var isDisabled: Bool
+    var cancel: () -> Void
+    var action: @MainActor () async -> Void
+    /// Set before the save starts, so a double click or repeated Return cannot save twice.
+    @State private var isSaving = false
+
+    var body: some View {
+        HStack {
+            Spacer()
+            Button("Cancel", role: .cancel, action: cancel).keyboardShortcut(.cancelAction).disabled(isSaving)
+            Button(confirm) {
+                guard !isSaving else { return }
+                isSaving = true
+                Task {
+                    await action()
+                    isSaving = false
+                }
+            }
+            .keyboardShortcut(.defaultAction)
+            .disabled(isDisabled || isSaving)
+        }
+        .padding(16)
+    }
+}
+
+/// 1. Errors must appear on whatever is frontmost: an alert behind a sheet is invisible.
+struct ErrorAlert: ViewModifier {
+    var inSheet: Bool
+    @Environment(AppModel.self) private var model
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                "SmartSpool",
+                isPresented: Binding(
+                    get: { model.alert != nil && (inSheet || model.openSheets == 0) },
+                    set: { if !$0 { model.alert = nil } })
+            ) {
+                Button("OK") {}
+            } message: {
+                Text(model.alert ?? "")
+            }
+            .onAppear { if inSheet { model.openSheets += 1 } }
+            .onDisappear { if inSheet { model.openSheets -= 1 } }
     }
 }
 

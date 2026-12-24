@@ -85,10 +85,15 @@ final class AppModel {
     var selectedExecutionID: UUID?
     var sheet: AppSheet?
     var alert: String?
+    /// Sheets that currently show their own error alert.
+    var openSheets = 0
     var notice: String?
 
     let paths: AppPaths
     let isDemo: Bool
+    private(set) var windowSize: CGSize?
+    /// Demo-only: "--show=add|inspector|finish|labels" opens that view for screenshots.
+    private var showcase: String?
     private(set) var store: InventoryStore?
     let printerMonitor = PrinterMonitor()
     private var inboxWatcher: InboxWatcher?
@@ -103,19 +108,35 @@ final class AppModel {
             arguments.first { $0.hasPrefix(flag + "=") }.map { String($0.dropFirst(flag.count + 1)) }
         }
         if let screen = value(after: "--screen").flatMap(SidebarItem.init) { section = screen }
+        if let size = value(after: "--window")?.split(separator: "x").compactMap({ Double($0) }), size.count == 2 {
+            windowSize = CGSize(width: size[0], height: size[1])
+        }
+        showcase = value(after: "--show")
         if let appearance = value(after: "--appearance") {
             NSApplication.shared.appearance = NSAppearance(named: appearance == "light" ? .aqua : .darkAqua)
         }
     }
 
     func start() async {
-        guard !isReady, fatalMessage == nil else { return }
+        if let starting {
+            await starting.value
+            return
+        }
+        let task = Task { await open() }
+        starting = task
+        await task.value
+    }
+
+    private var starting: Task<Void, Never>?
+
+    private func open() async {
         do {
             let store = try InventoryStore(url: isDemo ? nil : paths.database)
             self.store = store
             if isDemo { try await DemoData.load(into: store) }
             snapshot = try await store.snapshot()
             isReady = true
+            if isDemo { present(showcase) }
         } catch {
             fatalMessage = error.localizedDescription
             return
@@ -137,6 +158,20 @@ final class AppModel {
                 await self.printerMonitor.poll(self.snapshot.printers)
                 try? await Task.sleep(for: .seconds(15))
             }
+        }
+    }
+
+    private func present(_ showcase: String?) {
+        let low = snapshot.lowStockSpools.first ?? snapshot.spools.first
+        switch showcase {
+        case "add": sheet = .addSpool
+        case "inspector": selectedSpoolID = low?.id
+        case "labels": sheet = .labels(snapshot.visibleSpools)
+        case "finish":
+            if let execution = snapshot.executions.first(where: { !$0.state.isFinished }) {
+                sheet = .finish(execution, .completed)
+            }
+        default: break
         }
     }
 

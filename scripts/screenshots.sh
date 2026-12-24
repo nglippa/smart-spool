@@ -30,4 +30,31 @@ for appearance in light dark; do
     sleep 1
   done
 done
+# Dialogs, the inspector, the smallest window and the spreadsheet importer.
+shot() {
+  local name="$1"; shift
+  if [ "$1" = -a ]; then open -n "$@"; else open -n "$APP" "$@"; fi
+  sleep 3
+  pid="$(pgrep -n -f "$APP/Contents/MacOS/SmartSpool")"
+  id="$(window_id "$pid")"
+  if [ -n "$id" ]; then screencapture -x -o -l"$id" "$OUT/$name.png"; else echo "no window for $name" >&2; fi
+  kill "$pid"
+  sleep 1
+}
+shot inspector-dark --args --demo --screen=library --show=inspector --appearance=dark
+shot add-spool-light --args --demo --screen=library --show=add --appearance=light
+shot finish-print-light --args --demo --screen=jobs --show=finish --appearance=light
+shot labels-light --args --demo --screen=library --show=labels --appearance=light
+shot minimum-library-light --args --demo --screen=library --show=inspector --window=860x560 --appearance=light
+shot minimum-overview-dark --args --demo --screen=overview --window=860x560 --appearance=dark
+
+sample="$(mktemp -d)/filament inventory.csv"
+cat > "$sample" <<'CSV'
+My filament,,,,,
+Brand,Type,Colour,Weight left (g),Cost,Bought
+Prusament,PETG,Orange,640,29.99,2026-03-02
+Hatchbox,PLA,White,"1,000",22,2026-05-10
+Overture,TPU,Blue,about half,24.99,
+CSV
+shot spreadsheet-import-light -a "$APP" "$sample" --args --demo --appearance=light
 ls "$OUT"

@@ -26,13 +26,16 @@
 		5539F3E324D638008EAC8E3C /* InboxWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478EEF2927D401E5C21E33AA /* InboxWatcher.swift */; };
 		55E6A7B5A43B66901399568E /* smartspool-hook in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 40A20F5C0E3DE096FA9CB5CC /* smartspool-hook */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		762050FD75638D28B51A5FA9 /* AppModel+Files.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4212BF92FAA9F9058CFFEA4E /* AppModel+Files.swift */; };
+		80CB0CF3B8C7A4E2ABC7D091 /* MockPrusaLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A2A8E37A40675A2B222632 /* MockPrusaLink.swift */; };
 		A45643D713B4D0136CF10E37 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 462949E0166383CF80B550F1 /* Components.swift */; };
+		A5B89D6209C5AA6D6701F1A6 /* SmartSpoolKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9E44BA087877F377F8816F77 /* SmartSpoolKit */; };
 		ACDDE8493CCA86B5EDCF26AE /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 821FCB16A15F4C2100BC7723 /* AppModel.swift */; };
 		B7741E71DB996289EC38F2DC /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9930F8AF3DC62E15C7C9DA0D /* RootView.swift */; };
 		BD07CCFD97C01BEB6F1C0786 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B407B34E35131AA827BA600 /* LibraryView.swift */; };
 		D32CB654519F914760971423 /* PrintSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C6A886CF38626BD1DA832A1 /* PrintSheets.swift */; };
 		E97C7E87FF16C29C5B84E85E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 61B0CC5D6EEF379DDF093C73 /* Assets.xcassets */; };
 		EC6726C2C88DCA380CBCFF02 /* SmartSpoolKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1EFD4158867213EB55541007 /* SmartSpoolKit */; };
+		FDD523FFEA857280F4DD2D50 /* AppTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADF760F3E8998AE6D377F857 /* AppTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -44,6 +47,13 @@
 			remoteInfo = "smartspool-hook";
 		};
 		671A89688A25C0D0D7E3CF7D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 57A75A47CC9632B69DBAF806 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4DA9935FF37069FFC283AB6F;
+			remoteInfo = SmartSpool;
+		};
+		C7DA1CC74C6F80A93377E6D8 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 57A75A47CC9632B69DBAF806 /* Project object */;
 			proxyType = 1;
@@ -77,14 +87,17 @@
 		4212BF92FAA9F9058CFFEA4E /* AppModel+Files.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Files.swift"; sourceTree = "<group>"; };
 		462949E0166383CF80B550F1 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
 		478EEF2927D401E5C21E33AA /* InboxWatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InboxWatcher.swift; sourceTree = "<group>"; };
+		53A2A8E37A40675A2B222632 /* MockPrusaLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MockPrusaLink.swift; sourceTree = "<group>"; };
 		57F4333ED465796C07338C7E /* SpoolSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoolSheets.swift; sourceTree = "<group>"; };
 		61B0CC5D6EEF379DDF093C73 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6D91B4B83B6F95EC696B65EB /* SmartSpoolAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SmartSpoolAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		821FCB16A15F4C2100BC7723 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		8C920885A2DA3A3295AFCB52 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
 		8CF91750ADA49A01F25E96AA /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 		8F8B354BEB65D83F094E6559 /* LabelSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabelSheet.swift; sourceTree = "<group>"; };
 		9930F8AF3DC62E15C7C9DA0D /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		9B407B34E35131AA827BA600 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		ADF760F3E8998AE6D377F857 /* AppTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTests.swift; sourceTree = "<group>"; };
 		AEDE7981908FD306A7B138EB /* SpreadsheetImportSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpreadsheetImportSheet.swift; sourceTree = "<group>"; };
 		B2567CDAEC3ADC0C40F3EFD3 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		BE15D18C234A0E87AED8C468 /* SmartSpoolApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartSpoolApp.swift; sourceTree = "<group>"; };
@@ -114,15 +127,32 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		ADC8F7931DFE7B1B5BAE49C0 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A5B89D6209C5AA6D6701F1A6 /* SmartSpoolKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		04F362EB7D71B8684AAF347B /* UITests */ = {
 			isa = PBXGroup;
 			children = (
+				53A2A8E37A40675A2B222632 /* MockPrusaLink.swift */,
 				E68FF3B614D791137E18A5A0 /* WorkflowTests.swift */,
 			);
 			path = UITests;
+			sourceTree = "<group>";
+		};
+		0734BFB2D848FA3DA279E1C4 /* AppTests */ = {
+			isa = PBXGroup;
+			children = (
+				ADF760F3E8998AE6D377F857 /* AppTests.swift */,
+			);
+			path = AppTests;
 			sourceTree = "<group>";
 		};
 		0D159153D3CA0F556B29925D /* Products */ = {
@@ -130,6 +160,7 @@
 			children = (
 				40A20F5C0E3DE096FA9CB5CC /* smartspool-hook */,
 				C5A9B5ED5FD0873396B068B9 /* SmartSpool.app */,
+				6D91B4B83B6F95EC696B65EB /* SmartSpoolAppTests.xctest */,
 				270CB0CCA31AE520EA62B820 /* SmartSpoolUITests.xctest */,
 			);
 			name = Products;
@@ -163,6 +194,7 @@
 			isa = PBXGroup;
 			children = (
 				4FF7DE6CAE23322246135BF2 /* App */,
+				0734BFB2D848FA3DA279E1C4 /* AppTests */,
 				EE08D8EF407AD7324BE5631F /* Packages */,
 				F73E1EA836D66693861DA5B5 /* SmartSpoolKit */,
 				04F362EB7D71B8684AAF347B /* UITests */,
@@ -267,6 +299,26 @@
 			productReference = 40A20F5C0E3DE096FA9CB5CC /* smartspool-hook */;
 			productType = "com.apple.product-type.tool";
 		};
+		7821AD6F9238130EC83F5EEF /* SmartSpoolAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 963B14ABBBE093BBD6181BAE /* Build configuration list for PBXNativeTarget "SmartSpoolAppTests" */;
+			buildPhases = (
+				6265FE1EFCE8AD850982A305 /* Sources */,
+				ADC8F7931DFE7B1B5BAE49C0 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DD98AD8E58EEA407F19FA113 /* PBXTargetDependency */,
+			);
+			name = SmartSpoolAppTests;
+			packageProductDependencies = (
+				9E44BA087877F377F8816F77 /* SmartSpoolKit */,
+			);
+			productName = SmartSpoolAppTests;
+			productReference = 6D91B4B83B6F95EC696B65EB /* SmartSpoolAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		D826A18CD6C5F3C0A9F83B43 /* SmartSpoolUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 25132A36E5F1C16A725C18FD /* Build configuration list for PBXNativeTarget "SmartSpoolUITests" */;
@@ -300,6 +352,9 @@
 					6B5792071668B0954EA00D6F = {
 						ProvisioningStyle = Manual;
 					};
+					7821AD6F9238130EC83F5EEF = {
+						ProvisioningStyle = Manual;
+					};
 					D826A18CD6C5F3C0A9F83B43 = {
 						ProvisioningStyle = Manual;
 						TestTargetID = 4DA9935FF37069FFC283AB6F;
@@ -325,6 +380,7 @@
 			targets = (
 				4DA9935FF37069FFC283AB6F /* SmartSpool */,
 				6B5792071668B0954EA00D6F /* smartspool-hook */,
+				7821AD6F9238130EC83F5EEF /* SmartSpoolAppTests */,
 				D826A18CD6C5F3C0A9F83B43 /* SmartSpoolUITests */,
 			);
 		};
@@ -369,10 +425,19 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6265FE1EFCE8AD850982A305 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FDD523FFEA857280F4DD2D50 /* AppTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B2CB1946A2DBC75563460CB0 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				80CB0CF3B8C7A4E2ABC7D091 /* MockPrusaLink.swift in Sources */,
 				40B8F21C3F9F7DCD19E23FDF /* WorkflowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -392,6 +457,11 @@
 			isa = PBXTargetDependency;
 			target = 6B5792071668B0954EA00D6F /* smartspool-hook */;
 			targetProxy = 11CCCB25FD22EFD582D11AF4 /* PBXContainerItemProxy */;
+		};
+		DD98AD8E58EEA407F19FA113 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4DA9935FF37069FFC283AB6F /* SmartSpool */;
+			targetProxy = C7DA1CC74C6F80A93377E6D8 /* PBXContainerItemProxy */;
 		};
 		E664609295D34B25CA204612 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -416,6 +486,23 @@
 				PRODUCT_BUNDLE_IDENTIFIER = dev.lippalabs.smartspool.uitests;
 				SDKROOT = macosx;
 				TEST_TARGET_NAME = SmartSpool;
+			};
+			name = Release;
+		};
+		23E0A496900FACFF45A06BE8 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.lippalabs.smartspool.apptests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SmartSpool.app/Contents/MacOS/SmartSpool";
 			};
 			name = Release;
 		};
@@ -460,6 +547,23 @@
 				PRODUCT_BUNDLE_IDENTIFIER = dev.lippalabs.smartspool.hook;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		67E1FA31D92F40AD59BE6A2F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.lippalabs.smartspool.apptests;
+				SDKROOT = macosx;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SmartSpool.app/Contents/MacOS/SmartSpool";
 			};
 			name = Debug;
 		};
@@ -667,6 +771,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
+		963B14ABBBE093BBD6181BAE /* Build configuration list for PBXNativeTarget "SmartSpoolAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				67E1FA31D92F40AD59BE6A2F /* Debug */,
+				23E0A496900FACFF45A06BE8 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -678,6 +791,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		1EFD4158867213EB55541007 /* SmartSpoolKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = SmartSpoolKit;
+		};
+		9E44BA087877F377F8816F77 /* SmartSpoolKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SmartSpoolKit;
 		};

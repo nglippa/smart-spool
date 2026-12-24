@@ -41,13 +41,7 @@ struct RootView: View {
         .sheet(item: $model.sheet) { sheet in
             sheetContent(sheet).environment(model)
         }
-        .alert(
-            "SmartSpool", isPresented: Binding(get: { model.alert != nil }, set: { if !$0 { model.alert = nil } })
-        ) {
-            Button("OK") {}
-        } message: {
-            Text(model.alert ?? "")
-        }
+        .modifier(ErrorAlert(inSheet: false))
     }
 
     private func badge(for item: SidebarItem) -> Int {

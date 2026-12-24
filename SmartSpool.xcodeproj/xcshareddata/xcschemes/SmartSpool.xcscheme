@@ -45,6 +45,17 @@
             parallelizable = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "7821AD6F9238130EC83F5EEF"
+               BuildableName = "SmartSpoolAppTests.xctest"
+               BlueprintName = "SmartSpoolAppTests"
+               ReferencedContainer = "container:SmartSpool.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "D826A18CD6C5F3C0A9F83B43"
                BuildableName = "SmartSpoolUITests.xctest"
                BlueprintName = "SmartSpoolUITests"

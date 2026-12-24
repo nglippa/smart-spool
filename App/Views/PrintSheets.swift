@@ -10,6 +10,8 @@ struct FinishSheet: View {
         var spoolID: UUID?
         var grams: String
         var measured: Bool
+        /// The user's answer to "was the spool weighed after this print?"
+        var covered: Bool?
     }
 
     let execution: PrintExecution
@@ -26,6 +28,10 @@ struct FinishSheet: View {
         case .failed: "Record failed print"
         default: "Record canceled print"
         }
+    }
+
+    private var weighed: (afterDeduction: Set<UUID>, afterCreation: Set<UUID>) {
+        model.snapshot.spoolsWeighedSince(executionID: execution.id)
     }
 
     var body: some View {
@@ -47,6 +53,15 @@ struct FinishSheet: View {
                         LabeledContent("Slicer estimate", value: estimate.formatted)
                     }
                     Toggle("I measured this amount with a scale", isOn: $line.measured)
+                    if let spoolID = line.spoolID, weighed.afterCreation.contains(spoolID)
+                        || weighed.afterDeduction.contains(spoolID)
+                    {
+                        Toggle(
+                            "I weighed this spool after the print, so don't deduct it again",
+                            isOn: Binding(
+                                get: { line.covered ?? weighed.afterDeduction.contains(spoolID) },
+                                set: { line.covered = $0 }))
+                    }
                 }
             }
             Section {
@@ -73,7 +88,7 @@ struct FinishSheet: View {
         }
     }
 
-    private func record() {
+    private func record() async {
         problem = nil
         var consumption: [Consumption] = []
         for line in lines {
@@ -92,17 +107,21 @@ struct FinishSheet: View {
                 return
             }
             let basis: Basis = line.measured ? .measured : grams == line.estimate ? .estimated : .declared
-            consumption.append(Consumption(tool: line.id, spoolID: spoolID, grams: grams, basis: basis))
+            let weighed = weighed
+            let canBeCovered = weighed.afterCreation.contains(spoolID) || weighed.afterDeduction.contains(spoolID)
+            consumption.append(
+                Consumption(
+                    tool: line.id, spoolID: spoolID, grams: grams, basis: basis,
+                    coveredByWeighing: canBeCovered && (line.covered ?? weighed.afterDeduction.contains(spoolID))))
         }
         let id = execution.id
         let outcome = outcome
         let note = note
         let used = consumption
-        Task {
-            if await model.perform({ try await $0.finish(id, as: outcome, consumption: used, note: note) }) {
-                model.selectedExecutionID = nil
-                dismiss()
-            }
+        if await model.perform({ try await $0.finish(id, as: outcome, consumption: used, note: note) }) {
+            model.printerMonitor.resolve(execution, job: model.snapshot.job(execution.jobID))
+            model.selectedExecutionID = nil
+            dismiss()
         }
     }
 }
@@ -138,7 +157,7 @@ struct RecordPrintSheet: View {
         .frame(width: 480)
     }
 
-    private func record() {
+    private func record() async {
         guard let value = UserInput.number(grams) else { return }
         let amount = Grams(value)
         let spool = model.snapshot.spool(spoolID)
@@ -150,26 +169,8 @@ struct RecordPrintSheet: View {
                 tools: [ToolUsage(tool: 0, grams: amount, material: spool?.material, colorHex: spool?.colorHex)]))
         let completed = completed
         let spoolID = spoolID
-        Task {
-            let saved = await model.perform { store in
-                // Check first so a failed deduction does not leave a stray planned job behind.
-                if completed, let spoolID {
-                    let available = try await store.balance(spoolID)
-                    if available < amount {
-                        throw InventoryError.insufficient(
-                            spool: spool?.displayName ?? "The spool", needed: amount, available: available)
-                    }
-                }
-                guard let execution = try await store.addJob(job, state: .planned).execution else { return }
-                guard let spoolID else { return }
-                try await store.assign([ToolAssignment(tool: 0, spoolID: spoolID)], to: execution.id)
-                if completed {
-                    try await store.finish(
-                        execution.id, as: .completed,
-                        consumption: [Consumption(tool: 0, spoolID: spoolID, grams: amount, basis: .declared)])
-                }
-            }
-            if saved { dismiss() }
+        if await model.perform({ try await $0.recordPrint(job, spoolID: spoolID, grams: amount, completed: completed) }) {
+            dismiss()
         }
     }
 }

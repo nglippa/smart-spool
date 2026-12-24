@@ -27,6 +27,22 @@ extension InventoryStore {
         }
     }
 
+    /// A print entered by hand: the job, its spool and (optionally) the deduction, all or nothing.
+    /// Recording the same `job` again does nothing.
+    public func recordPrint(_ job: PrintJob, spoolID: UUID?, grams: Grams, completed: Bool) throws {
+        try database.transaction {
+            let exists = try database.scalar("SELECT count(*) FROM jobs WHERE id = ?", [.uuid(job.id)])
+            guard exists.int == 0, let execution = try addJob(job, state: .planned).execution else { return }
+            guard let spoolID else { return }
+            try assign([ToolAssignment(tool: 0, spoolID: spoolID)], to: execution.id)
+            if completed {
+                try finish(
+                    execution.id, as: .completed,
+                    consumption: [Consumption(tool: 0, spoolID: spoolID, grams: grams, basis: .declared)])
+            }
+        }
+    }
+
     /// Another physical print of the same file, tracked separately.
     @discardableResult
     public func printAgain(jobID: UUID) throws -> PrintExecution {
@@ -50,7 +66,9 @@ extension InventoryStore {
             guard Set(assignments.map(\.tool)).count == assignments.count else {
                 throw InventoryError.invalid("Each tool can use only one spool.")
             }
-            for assignment in assignments { _ = try liveSpool(assignment.spoolID) }
+            for assignment in assignments where !execution.assignments.contains(assignment) {
+                _ = try liveSpool(assignment.spoolID)
+            }
             execution.assignments = assignments.sorted { $0.tool < $1.tool }
             try write(execution)
         }
@@ -62,7 +80,14 @@ extension InventoryStore {
     {
         try database.transaction {
             var execution = try storedExecution(executionID)
-            guard execution.state != state else { return }
+            if execution.state == state {
+                if state == .printing, let printerJobID {
+                    execution.printerID = printerID
+                    execution.printerJobID = printerJobID
+                    try write(execution)
+                }
+                return
+            }
             guard !state.isFinished, execution.state.canTransition(to: state) else {
                 throw InventoryError.invalidTransition(from: execution.state, to: state)
             }
@@ -107,7 +132,16 @@ extension InventoryStore {
             }
             for use in consumption where use.grams > .zero {
                 let spool = try liveSpool(use.spoolID)
-                try requireAvailable(use.grams, in: spool)
+                if use.coveredByWeighing {
+                    // Added first, so the balance never dips; net effect on what is left is zero.
+                    try post(
+                        LedgerEntry(
+                            spoolID: use.spoolID, kind: .correction, delta: use.grams, basis: .measured, date: date,
+                            note: "Already included in the weighing", executionID: executionID, tool: use.tool),
+                        key: "covered:\(executionID):\(execution.revision):\(use.tool)")
+                } else {
+                    try requireAvailable(use.grams, in: spool)
+                }
                 try post(
                     LedgerEntry(
                         spoolID: use.spoolID, kind: outcome == .completed ? .printCompleted : .printFailed,
@@ -135,6 +169,7 @@ extension InventoryStore {
                 """
                 SELECT e.id FROM ledger e WHERE e.execution_id = ? AND e.reverses_id IS NULL
                 AND NOT EXISTS (SELECT 1 FROM ledger r WHERE r.reverses_id = e.id)
+                ORDER BY e.delta_mg
                 """, [.uuid(executionID)])
             for row in open {
                 guard let id = row[0].text.flatMap(UUID.init) else { continue }

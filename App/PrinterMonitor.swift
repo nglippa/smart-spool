@@ -55,6 +55,25 @@ final class PrinterMonitor {
         persist()
     }
 
+    /// Drops reports about a print the user has now recorded.
+    func resolve(_ execution: PrintExecution, job: PrintJob?) {
+        suggestions.removeAll { suggestion in
+            if suggestion.printerID == execution.printerID && suggestion.jobID == execution.printerJobID { return true }
+            guard let file = suggestion.fileName, let job else { return false }
+            let names = [job.name, job.fileName].compactMap { $0.map(Self.stem) }
+            return suggestion.date >= execution.createdAt && names.contains(Self.stem(file))
+        }
+        persist()
+    }
+
+    static func stem(_ name: String) -> String {
+        var result = name.lowercased()
+        for suffix in [".bgcode", ".gcode", ".gco"] where result.hasSuffix(suffix) {
+            result.removeLast(suffix.count)
+        }
+        return result
+    }
+
     func forget(_ printerID: UUID) {
         readings[printerID] = nil
         observers[printerID] = nil

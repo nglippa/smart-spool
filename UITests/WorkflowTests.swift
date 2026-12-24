@@ -171,4 +171,92 @@ final class WorkflowTests: XCTestCase {
             XCTAssertTrue(window.waitForExistence(timeout: 5), "⌘\(number) did not open \(title)")
         }
     }
+
+    func testSpoolLinkOpensThatSpool() throws {
+        launch()
+        addSpool(maker: "Overture", color: "Clear Blue")
+        go("2")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Clear Blue'")).firstMatch.click()
+        let code = app.staticTexts.matching(NSPredicate(format: "value BEGINSWITH 'SS-'")).firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 5))
+        let text = try XCTUnwrap(code.value as? String)
+        go("6")
+        app.open(try XCTUnwrap(URL(string: "smartspool://spool/\(text)")))
+        XCTAssertTrue(app.windows.matching(NSPredicate(format: "title BEGINSWITH 'Filament Library'")).firstMatch
+            .waitForExistence(timeout: 5))
+        XCTAssertTrue(shows(text))
+    }
+
+    /// Simulated printer only; no real hardware is involved.
+    func testPrinterReportsAreSuggestionsUntilConfirmed() async throws {
+        let printer = try MockPrusaLink()
+        try await printer.control("reset")
+        launch()
+        addSpool(maker: "Prusament", color: "Orange")
+
+        app.typeKey("n", modifierFlags: [.command, .shift])
+        type("benchy", into: "Name")
+        app.sheets.popUpButtons.firstMatch.click()
+        app.menuItems.matching(NSPredicate(format: "title CONTAINS 'Orange'")).firstMatch.click()
+        type("15", into: "Filament used or expected (g)")
+        app.sheets.switches.firstMatch.click()
+        app.sheets.buttons["Add as Planned"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+
+        go("5")
+        app.buttons["Add Printer…"].click()
+        type("Mock MK4", into: "Name")
+        type(printer.address, into: "Address")
+        app.sheets.popUpButtons.firstMatch.click()
+        app.menuItems["API key"].click()
+        let key = app.sheets.secureTextFields.firstMatch
+        key.click()
+        key.typeText("test-key")
+        app.sheets.buttons["Test Connection"].click()
+        if !shows("Connected.", timeout: 10) {
+            XCTFail("Connection test failed. Sheet: " + app.sheets.firstMatch.staticTexts.allElementsBoundByIndex
+                .compactMap { $0.value as? String }.joined(separator: " | "))
+        }
+        app.sheets.buttons["Save"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 10))
+
+        XCTAssertTrue(shows("started benchy.gcode", timeout: 20))
+        app.buttons["Mark as Printing"].click()
+
+        try await printer.control("finish")
+        app.toolbars.buttons["Check Now"].click()
+        XCTAssertTrue(shows("reports benchy.gcode finished", timeout: 20))
+        go("2")
+        XCTAssertTrue(shows("1 kg"), "A printer report alone must not deduct filament")
+
+        go("5")
+        app.buttons["Confirm Completed…"].click()
+        app.sheets.buttons["Record and Deduct"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        go("2")
+        XCTAssertTrue(shows("985 g"))
+        let methods = try await printer.control("methods")
+        XCTAssertEqual(methods, ["GET"], "SmartSpool must never send commands")
+
+        // Also removes the test password from the Keychain.
+        go("5")
+        app.staticTexts.matching(NSPredicate(format: "value == 'Mock MK4'")).firstMatch.rightClick()
+        app.menuItems["Remove…"].click()
+        app.buttons["Remove Mock MK4"].firstMatch.click()
+        XCTAssertTrue(shows("No printers"))
+    }
+
+    func testErrorsAppearOverTheOpenSheet() {
+        launch()
+        addSpool(maker: "Hatchbox", color: "White")
+        app.typeKey("n", modifierFlags: [.command, .shift])
+        type("Too big", into: "Name")
+        app.sheets.popUpButtons.firstMatch.click()
+        app.menuItems.matching(NSPredicate(format: "title CONTAINS 'White'")).firstMatch.click()
+        type("5000", into: "Filament used or expected (g)")
+        app.sheets.buttons["Record and Deduct"].click()
+        XCTAssertTrue(shows("is needed", timeout: 5), "The error was not shown while the sheet was open")
+        app.buttons["OK"].firstMatch.click()
+        XCTAssertTrue(app.sheets.buttons["Record and Deduct"].exists)
+    }
 }

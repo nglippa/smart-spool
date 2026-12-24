@@ -54,6 +54,16 @@ enum ValueParsing {
         case fraction(Double)
     }
 
+    /// "1.250" in grams: nobody records a spool to a thousandth of a gram, so the dot groups thousands.
+    static func isDotGrouped(_ text: String) -> Bool {
+        let number = text.trimmingCharacters(in: CharacterSet(charactersIn: " gG"))
+        let parts = number.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts[1].count == 3, parts[0] != "0",
+            parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) })
+        else { return false }
+        return parts[0].count == 1 || (parts[0].count == 2 && parts[1] == "000")
+    }
+
     static func weight(_ text: String, unit: WeightUnit) -> Weight? {
         var value = text.trimmingCharacters(in: .whitespaces).lowercased()
         if value.hasSuffix("%") {
@@ -71,13 +81,8 @@ enum ValueParsing {
                 unit = named
             }
         }
-        // "1.000 g" from a European sheet means a kilogram, not one gram.
-        if unit == .grams {
-            let parts = value.trimmingCharacters(in: .whitespaces).split(separator: ".", omittingEmptySubsequences: false)
-            if parts.count == 2, parts[1] == "000", (1...2).contains(parts[0].count), parts[0] != "0" {
-                value = parts.joined()
-            }
-        }
+        // "1.000 g" or "2.500 g" from a European sheet means kilograms' worth, not a couple of grams.
+        if unit == .grams && isDotGrouped(value) { value.removeAll { $0 == "." || $0 == " " } }
         guard let number = decimalText(value, groupsThousands: unit == .grams).flatMap(Double.init), number.isFinite
         else { return nil }
         return .grams(number * unit.gramsPerUnit, unit: unit)

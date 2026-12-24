@@ -65,6 +65,10 @@ struct SettingsView: View {
             currency = model.snapshot.settings.currency
             integrationEnabled = SlicerInbox.isEnabled(root: model.paths.root)
         }
+        .onChange(of: model.snapshot.settings) { _, settings in
+            threshold = UserInput.text(settings.lowStockThreshold)
+            currency = settings.currency
+        }
         .confirmationDialog(
             "Replace all data with this backup?",
             isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), presenting: restoring

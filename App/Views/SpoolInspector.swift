@@ -63,7 +63,8 @@ struct SpoolInspector: View {
         Button("Weigh…") { model.sheet = .weigh(spool) }
         Button("Adjust…") { model.sheet = .adjust(spool) }
         Button("Edit…") { model.sheet = .editSpool(spool) }
-        Menu("More") { SpoolMenu(spool: spool) }.fixedSize()
+        // Icon only, so all four fit on one row at the inspector's usual width.
+        Menu("More", systemImage: "ellipsis") { SpoolMenu(spool: spool) }.labelStyle(.iconOnly).fixedSize()
     }
 
     private var details: some View {
@@ -110,7 +111,11 @@ struct LedgerRow: View {
     @Environment(AppModel.self) private var model
     @State private var confirm = false
 
-    private var canReverse: Bool { !isReversed && entry.kind != .initial && entry.reversesID == nil }
+    /// Print entries are undone by reopening the print; system corrections are not reversible by hand.
+    private var canReverse: Bool {
+        !isReversed && entry.reversesID == nil && entry.executionID == nil
+            && [.manualAdjustment, .maintenance, .waste, .weighing].contains(entry.kind)
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {

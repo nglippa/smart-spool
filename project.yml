@@ -67,6 +67,18 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.lippalabs.smartspool.hook
         SKIP_INSTALL: YES
+  SmartSpoolAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - AppTests
+    dependencies:
+      - target: SmartSpool
+      - package: SmartSpoolKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lippalabs.smartspool.apptests
+        GENERATE_INFOPLIST_FILE: YES
   SmartSpoolUITests:
     type: bundle.ui-testing
     platform: macOS
@@ -90,5 +102,6 @@ schemes:
       config: Release
     test:
       targets:
+        - SmartSpoolAppTests
         - SmartSpoolUITests
         - package: SmartSpoolKit/SmartSpoolKitTests

@@ -142,7 +142,7 @@ struct SpoolEditor: View {
         photoChanged = true
     }
 
-    private func save() {
+    private func save() async {
         problem = nil
         var updated = spool
         var invalid: [String] = []
@@ -177,17 +177,15 @@ struct SpoolEditor: View {
         let photoChanged = photoChanged
         let result = updated
         let editing = isEditing
-        Task {
-            let saved = await model.perform { store in
-                if editing {
-                    try await store.updateSpool(result)
-                    if photoChanged { try await store.setPhoto(photo, for: result.id) }
-                } else {
-                    try await store.addSpool(NewSpool(result, remaining: left.map { Grams($0) }), photo: photo)
-                }
+        let saved = await model.perform { store in
+            if editing {
+                try await store.updateSpool(result)
+                if photoChanged { try await store.setPhoto(photo, for: result.id) }
+            } else {
+                try await store.addSpool(NewSpool(result, remaining: left.map { Grams($0) }), photo: photo)
             }
-            if saved { dismiss() }
         }
+        if saved { dismiss() }
     }
 }
 
@@ -269,10 +267,8 @@ struct WeighSheet: View {
             guard let value = UserInput.number(gross) else { return }
             let id = spool.id
             let note = note
-            Task {
-                if await model.perform({ try await $0.weigh(spoolID: id, gross: Grams(value), note: note) }) {
-                    dismiss()
-                }
+            if await model.perform({ try await $0.weigh(spoolID: id, gross: Grams(value), note: note) }) {
+                dismiss()
             }
         }
         .frame(width: 440)
@@ -314,22 +310,20 @@ struct AdjustSheet: View {
         .frame(width: 440)
     }
 
-    private func record() {
+    private func record() async {
         guard let value = UserInput.number(amount) else { return }
         let grams = Grams(value)
         let id = spool.id
         let note = note
         let action = action
-        Task {
-            let saved = await model.perform { store in
-                switch action {
-                case .maintenance: try await store.adjust(spoolID: id, kind: .maintenance, delta: -grams, note: note)
-                case .waste: try await store.adjust(spoolID: id, kind: .waste, delta: -grams, note: note)
-                case .set: try await store.setRemaining(spoolID: id, to: grams, note: note)
-                case .add: try await store.adjust(spoolID: id, kind: .manualAdjustment, delta: grams, note: note)
-                }
+        let saved = await model.perform { store in
+            switch action {
+            case .maintenance: try await store.adjust(spoolID: id, kind: .maintenance, delta: -grams, note: note)
+            case .waste: try await store.adjust(spoolID: id, kind: .waste, delta: -grams, note: note)
+            case .set: try await store.setRemaining(spoolID: id, to: grams, note: note)
+            case .add: try await store.adjust(spoolID: id, kind: .manualAdjustment, delta: grams, note: note)
             }
-            if saved { dismiss() }
         }
+        if saved { dismiss() }
     }
 }

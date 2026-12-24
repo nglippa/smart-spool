@@ -38,7 +38,7 @@ public enum SpreadsheetImporter {
             if !values.isEmpty && values.allSatisfy({ $0 > 0 && $0 <= 5.5 }) { mapping.weightUnit = .kilograms }
         }
 
-        for field in [SpreadsheetField.purchaseDate, .openedDate] {
+        for field in [SpreadsheetField.purchaseDate, .openedDate, .lastDriedDate] {
             guard let column = columns[field] else { continue }
             for row in data where column < row.count {
                 let parts = row[column].split { "/.-".contains($0) }
@@ -216,6 +216,9 @@ public enum SpreadsheetImporter {
                 grams = original.value * fraction
             case .grams(let amount, let used):
                 grams = amount
+                if used == .grams && ValueParsing.isDotGrouped(value) {
+                    warnings.append("\(field.title) “\(value)” was read as \(Grams(amount).formatted).")
+                }
                 // Empty spools are often written in grams even in a kilogram sheet.
                 if field == .emptyWeight && used != .grams && amount >= 20_000 {
                     grams = amount / used.gramsPerUnit
@@ -368,6 +371,8 @@ public enum SpreadsheetImporter {
 
             spool.purchaseDate = date(.purchaseDate)
             spool.openedDate = date(.openedDate)
+            spool.lastDriedDate = date(.lastDriedDate)
+            spool.isArchived = ["yes", "true", "1", "archived"].contains(text(.archived).lowercased())
             spool.location = text(.location)
             spool.supplier = text(.supplier)
             spool.productURL = text(.productURL)

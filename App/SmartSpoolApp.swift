@@ -10,7 +10,12 @@ struct SmartSpoolApp: App {
             RootView()
                 .environment(model)
                 .frame(minWidth: 860, minHeight: 560)
-                .task { await model.start() }
+                .task {
+                    if let size = model.windowSize {
+                        NSApplication.shared.windows.first?.setContentSize(size)
+                    }
+                    await model.start()
+                }
                 .onOpenURL { url in
                     Task {
                         await model.start()

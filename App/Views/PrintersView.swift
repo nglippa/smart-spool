@@ -108,20 +108,15 @@ struct SuggestionRow: View {
         }) {
             return linked
         }
-        guard let name = suggestion.fileName.map(stem) else { return nil }
+        guard let name = suggestion.fileName.map(PrinterMonitor.stem) else { return nil }
         let candidates = open.filter { execution in
-            guard execution.printerJobID == nil, let job = model.snapshot.job(execution.jobID) else { return false }
-            return stem(job.name) == name || job.fileName.map(stem) == name
+            // A report can never refer to a print queued after it arrived.
+            guard execution.printerJobID == nil, execution.createdAt <= suggestion.date,
+                let job = model.snapshot.job(execution.jobID)
+            else { return false }
+            return PrinterMonitor.stem(job.name) == name || job.fileName.map(PrinterMonitor.stem) == name
         }
         return candidates.count == 1 ? candidates[0] : nil
-    }
-
-    private func stem(_ name: String) -> String {
-        var result = name.lowercased()
-        for suffix in [".bgcode", ".gcode", ".gco"] where result.hasSuffix(suffix) {
-            result.removeLast(suffix.count)
-        }
-        return result
     }
 
     private var message: String {
