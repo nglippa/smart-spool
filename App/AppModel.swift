@@ -146,6 +146,7 @@ final class AppModel {
         confirm.addButton(withTitle: "Cancel")
         confirm.addButton(withTitle: "Replace with Backup")
         guard confirm.runModal() == .alertSecondButtonReturn else { return }
+        store = nil
         Task {
             do {
                 try await InventoryStore.recover(databaseAt: paths.database, from: backup)
@@ -167,6 +168,19 @@ final class AppModel {
             starting = Task { await open(inspecting: false) }
         } catch {
             fatalMessage = error.localizedDescription
+        }
+    }
+
+    /// For a damaged file that can still be read, so that nothing readable is locked away.
+    func openAnyway() {
+        fatalMessage = nil
+        starting = Task {
+            await open(inspecting: false)
+            if isReady {
+                alert =
+                    "This inventory is damaged. Export it now with Settings ▸ Export Everything, then restore a backup. "
+                    + "No automatic backup is made while it is damaged."
+            }
         }
     }
 
@@ -194,10 +208,12 @@ final class AppModel {
             return
         }
         guard !isDemo else { return }
-        do {
-            try await store?.automaticBackup(in: paths.backups)
-        } catch {
-            alert = "Today's automatic backup failed: \(error.localizedDescription)"
+        if health != .damaged {
+            do {
+                try await store?.automaticBackup(in: paths.backups)
+            } catch {
+                alert = "Today's automatic backup failed: \(error.localizedDescription)"
+            }
         }
         await collectSlicerInbox()
         inboxWatcher = InboxWatcher(directory: paths.inbox) { [weak self] in
@@ -209,7 +225,9 @@ final class AppModel {
                 guard let self else { return }
                 await self.printerMonitor.poll(self.snapshot.printers)
                 // At most one a day; covers an app that is left open for weeks.
-                _ = try? await self.store?.automaticBackup(in: self.paths.backups)
+                if self.health != .damaged {
+                    _ = try? await self.store?.automaticBackup(in: self.paths.backups)
+                }
                 try? await Task.sleep(for: .seconds(15))
             }
         }

@@ -216,13 +216,22 @@ struct CountQuestion: View {
         UserInput.number(grams).map { Grams($0).formatted } ?? "the filament"
     }
 
+    /// How the two choices name the moment the amount was last entered.
+    private var moment: String {
+        switch model.snapshot.latestCount(spoolID)?.entry.kind {
+        case .weighing: "I weighed it"
+        case .stockCount: "I set it"
+        default: "I added it"
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("When did this print finish?").font(.headline)
             Text(reason).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Picker("When did this print finish?", selection: $answer) {
-                Text("After that: subtract \(amount)").tag(Bool?.some(false))
-                Text("Before that: subtract nothing").tag(Bool?.some(true))
+                Text("After \(moment): subtract \(amount)").tag(Bool?.some(false))
+                Text("Before \(moment): subtract nothing").tag(Bool?.some(true))
             }
             .pickerStyle(.radioGroup)
             .labelsHidden()

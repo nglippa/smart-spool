@@ -34,8 +34,6 @@ extension InventoryStore {
     ) throws {
         try database.transaction {
             let exists = try database.scalar("SELECT count(*) FROM jobs WHERE id = ?", [.uuid(job.id)])
-            var job = job
-            if !completed { job.metadata.slicedAt = job.metadata.slicedAt ?? Date() }
             guard exists.int == 0, let execution = try addJob(job, state: .planned).execution else { return }
             guard let spoolID else { return }
             try assign([ToolAssignment(tool: 0, spoolID: spoolID)], to: execution.id)

@@ -19,6 +19,9 @@ struct RootView: View {
                     if model.health == .missing {
                         Button("Start an Empty Inventory") { model.startEmpty() }
                     }
+                    if model.health == .damaged {
+                        Button("Open Anyway") { model.openAnyway() }
+                    }
                     Button("Show in Finder") { NSWorkspace.shared.open(model.paths.root) }
                 }
             } else {

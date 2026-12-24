@@ -89,6 +89,8 @@ extension InventoryStore {
     /// deletes them) and puts the backup in their place.
     public static func recover(databaseAt url: URL, from backup: URL) async throws {
         let manager = FileManager.default
+        // Work on the file itself if the path is a link to it.
+        let url = url.resolvingSymlinksInPath()
         // A newer SmartSpool's data is not damaged; replacing it with an old backup would lose work.
         if await inspect(databaseAt: url, backups: url.deletingLastPathComponent()) == .newer {
             throw InventoryError.incompatibleDatabase(
@@ -137,6 +139,8 @@ extension InventoryStore {
     /// Looks at a database without opening the real files, which could rewrite them.
     public static func inspect(databaseAt url: URL, backups: URL) async -> DatabaseHealth {
         let manager = FileManager.default
+        // A link must not be measured, or copied, in place of the file it points to.
+        let url = url.resolvingSymlinksInPath()
         func size(_ path: String) -> Int {
             ((try? manager.attributesOfItem(atPath: path))?[.size] as? Int) ?? 0
         }

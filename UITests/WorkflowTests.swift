@@ -132,7 +132,7 @@ final class WorkflowTests: XCTestCase {
         XCTAssertTrue(shows("You weighed this spool"), "It did not say why it is asking")
         XCTAssertFalse(app.sheets.buttons["Record and Deduct"].isEnabled, "It would deduct without an answer")
 
-        app.sheets.radioButtons["Before that: subtract nothing"].click()
+        app.sheets.radioButtons["Before I weighed it: subtract nothing"].click()
         app.sheets.buttons["Record and Deduct"].click()
         XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
         go("2")

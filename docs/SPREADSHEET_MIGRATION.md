@@ -38,8 +38,12 @@ Keep updating the spreadsheet as before. At the end of the week:
 3. Weigh the spools that disagree. The scale decides.
 4. Stop using the spreadsheet only when a week passes with no difference you cannot explain.
 
-## If SmartSpool asks whether a print is already included
+## If SmartSpool asks "When did this print finish?"
 
-That means the spool was weighed, or its remaining weight set by hand, and the print being recorded might
-have happened before that. Answer **Yes** if you weighed after the print finished, **No** if you weighed
-before it started.
+That means the spool was weighed, set by hand, or added part-used, and SmartSpool cannot tell whether the
+print happened before or after. The question shows that date and the amount. If the print was already
+finished by then, choose the **Before…: subtract nothing** answer.
+Otherwise choose the **After…: subtract** one.
+
+Right after importing, every part-used spool counts as "added part-used", so expect the question for
+prints you made before the move.

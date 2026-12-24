@@ -22,6 +22,7 @@ extension InventoryStore {
                 throw InventoryError.invalid("Remaining weight cannot be negative.")
             }
             if spool.code.isEmpty { spool.code = try unusedCode() }
+            spool.addedPartUsed = new.remaining != spool.originalNetWeight
             try database.query(
                 "INSERT INTO spools(id, code, data) VALUES (?, ?, ?)",
                 [.uuid(spool.id), .text(spool.code), try encode(spool)])
@@ -45,6 +46,7 @@ extension InventoryStore {
             updated.createdAt = existing.createdAt
             updated.isVoided = existing.isVoided
             updated.importBatchID = existing.importBatchID
+            updated.addedPartUsed = existing.addedPartUsed
             try write(updated)
         }
     }

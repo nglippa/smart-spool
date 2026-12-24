@@ -128,10 +128,13 @@ extension LibrarySnapshot {
     /// Weighings, set amounts, and spools that were added already part-used. Oldest first.
     private var standingCounts: [LedgerEntry] {
         let reversed = reversedEntryIDs
-        let full = Dictionary(spools.map { ($0.id, $0.originalNetWeight) }, uniquingKeysWith: { first, _ in first })
+        let byID = Dictionary(spools.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         return ledger.filter { entry in
-            !reversed.contains(entry.id)
-                && (entry.kind.isCount || (entry.kind == .initial && entry.delta != full[entry.spoolID]))
+            guard !reversed.contains(entry.id) else { return false }
+            if entry.kind.isCount { return true }
+            guard entry.kind == .initial, let spool = byID[entry.spoolID] else { return false }
+            // Spools saved before this was recorded are judged by their roll size.
+            return spool.addedPartUsed ?? (entry.delta != spool.originalNetWeight)
         }
     }
 

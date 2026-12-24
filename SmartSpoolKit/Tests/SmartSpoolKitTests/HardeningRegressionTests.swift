@@ -494,14 +494,30 @@ import Testing
         #expect(try await store.snapshot().spoolsNeedingCountAnswer(executionID: execution.id).isEmpty)
     }
 
-    @Test func aPrintPlannedByHandAfterTheWeighingIsNotQueried() async throws {
+    /// The only way to enter a past failed print by hand, so it may well have run before the weighing.
+    @Test func aPrintPlannedByHandIsQueriedHoweverItEnds() async throws {
+        for outcome in [ExecutionState.completed, .failed, .canceled] {
+            let store = try makeStore()
+            let spool = try await store.addSpool(NewSpool(pla()))
+            try await store.weigh(spoolID: spool.id, gross: Grams(1100))
+            try await store.recordPrint(job([100]), spoolID: spool.id, grams: Grams(100), completed: false)
+            let planned = try #require(try await store.snapshot().executions.first)
+            #expect(try await store.snapshot().spoolsNeedingCountAnswer(executionID: planned.id) == [spool.id])
+            await #expect(throws: (any Error).self) {
+                try await store.finish(
+                    planned.id, as: outcome,
+                    consumption: [Consumption(tool: 0, spoolID: spool.id, grams: Grams(100), basis: .declared)])
+            }
+            #expect(try await store.balance(spool.id) == Grams(900))
+        }
+    }
+
+    @Test func correctingTheRollSizeKeepsWhatWasEnteredAsLeft() async throws {
         let store = try makeStore()
-        let spool = try await store.addSpool(NewSpool(pla()))
-        try await store.weigh(spoolID: spool.id, gross: Grams(1100))
-        try await store.recordPrint(job([100]), spoolID: spool.id, grams: Grams(100), completed: false)
-        let snapshot = try await store.snapshot()
-        let planned = try #require(snapshot.executions.first)
-        #expect(snapshot.spoolsNeedingCountAnswer(executionID: planned.id).isEmpty)
+        var spool = try await store.addSpool(NewSpool(pla(), remaining: Grams(750)))
+        spool.originalNetWeight = Grams(750)
+        try await store.updateSpool(spool)
+        #expect(try await store.snapshot().spoolsNeedingCountAnswer(executionID: nil) == [spool.id])
     }
 
     @Test func aSpoolAddedPartUsedCountsAsAStatementOfItsWeight() async throws {

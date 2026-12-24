@@ -149,6 +149,16 @@ private func same(_ a: LibrarySnapshot, _ b: LibrarySnapshot) -> Bool {
         #expect(health == .fine)
     }
 
+    @Test func aLinkToAHealthyDatabaseIsNotReportedMissing() async throws {
+        let library = try await Library.make()
+        defer { library.remove() }
+        let link = library.directory.appendingPathComponent("link.sqlite")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: library.database)
+        let health = await InventoryStore.inspect(databaseAt: link, backups: library.backups)
+        #expect(health == .fine)
+        #expect(try Data(contentsOf: library.database) == library.bytes)
+    }
+
     @Test func startingEmptyKeepsWhatWasThere() async throws {
         let library = try await Library.make()
         defer { library.remove() }

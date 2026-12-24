@@ -11,6 +11,7 @@ private struct World {
     struct Spool {
         var id: UUID
         var grams: Int
+        var addedWith: Int
         /// When each still-standing count was made, in steps.
         var counts: [Int] = []
     }
@@ -35,7 +36,7 @@ private struct World {
     mutating func addSpool(grams: Int) async throws {
         let id = try await store.addSpool(NewSpool(pla(), remaining: Grams(Double(grams)))).id
         // A part-used weight entered by hand is a count of what is there.
-        spools.append(Spool(id: id, grams: grams, counts: grams == 1000 ? [] : [step]))
+        spools.append(Spool(id: id, grams: grams, addedWith: grams, counts: grams == 1000 ? [] : [step]))
         log.append("add spool with \(grams) g")
     }
 
@@ -67,6 +68,26 @@ private struct World {
         guard prints[index].execution == nil, !prints[index].recorded, prints[index].sliced != nil else { return }
         prints[index].execution = try await store.addJob(job(index)).execution?.id
         log.append("print \(index) file imported")
+    }
+
+    /// "Add as Planned": a print typed in by hand to be finished later, before or after it really ran.
+    mutating func planByHand(_ index: Int) async throws {
+        guard prints[index].execution == nil, !prints[index].recorded, prints[index].sliced == nil else { return }
+        var item = job(index)
+        item.id = UUID()
+        try await store.recordPrint(
+            item, spoolID: spools[prints[index].spool].id, grams: Grams(Double(prints[index].grams)), completed: false)
+        prints[index].execution = try await store.snapshot().executions.first { $0.jobID == item.id }?.id
+        log.append("print \(index) added as planned, by hand")
+    }
+
+    /// The person fixes the roll size of a spool that was added with the default.
+    mutating func correctRollSize(_ spool: Int) async throws {
+        let id = spools[spool].id
+        guard var stored = try await store.snapshot().spool(id), spools[spool].addedWith != 1000 else { return }
+        stored.originalNetWeight = Grams(Double(spools[spool].addedWith))
+        try await store.updateSpool(stored)
+        log.append("roll size of spool \(spool) corrected to \(spools[spool].addedWith) g")
     }
 
     /// The truthful answer: does a standing count already include this print?
@@ -197,7 +218,7 @@ private struct Disagreement: Error {
                     world.step += 1
                     let spool = Int.random(in: 0..<world.spools.count, using: &random)
                     let any = world.prints.isEmpty ? nil : Int.random(in: 0..<world.prints.count, using: &random)
-                    switch Int.random(in: 0..<12, using: &random) {
+                    switch Int.random(in: 0..<14, using: &random) {
                     case 0, 1:
                         world.newPrint(
                             spool: spool, grams: Int.random(in: 1...60, using: &random),
@@ -212,6 +233,8 @@ private struct Disagreement: Error {
                         try await world.mistake(
                             spool, grams: (Bool.random(using: &random) ? 1 : -1) * Int.random(in: 1...30, using: &random))
                     case 10: try await world.undoMistake()
+                    case 11: if let any { try await world.planByHand(any) }
+                    case 12: try await world.correctRollSize(spool)
                     default: if let any { try await world.reopen(any) }
                     }
                 }

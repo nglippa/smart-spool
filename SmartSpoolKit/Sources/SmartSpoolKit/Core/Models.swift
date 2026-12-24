@@ -36,6 +36,9 @@ public struct Spool: Identifiable, Hashable, Codable, Sendable {
     public var isVoided: Bool
     public var importBatchID: UUID?
     public var createdAt: Date
+    /// Whether the reel was already part-used when added, so the amount entered was a statement of what
+    /// was left. Kept from that moment: correcting the roll size later does not change it.
+    public var addedPartUsed: Bool?
 
     public init(
         id: UUID = UUID(), code: String = "", manufacturer: String = "", productName: String = "",

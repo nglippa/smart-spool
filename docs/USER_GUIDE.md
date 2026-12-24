@@ -44,9 +44,12 @@ Nothing is erased; corrections are added. In **Print History** you can undo a pr
 In a spool's history you can reverse an adjustment or a weighing, as long as nothing recorded since depends
 on it; otherwise weigh the spool or set the remaining weight again.
 
-Weighing a spool, or setting its remaining weight, is a count of what is really there. If a print you record
-might already be part of that count, SmartSpool asks, and will not guess. Answer **Yes** if you counted
-after the print finished.
+Weighing a spool, setting its remaining weight, or adding it part-used is a count of what is really there.
+If a print you record might already be part of that count, SmartSpool asks **When did this print finish?**
+and will not guess: **Before I weighed it** subtracts nothing,
+**After I weighed it** subtracts the amount.
+
+Limits of printer connections and of automatic tracking: [LIMITATIONS.md](LIMITATIONS.md).
 
 ## Labels
 
@@ -65,8 +68,9 @@ until you confirm. The app has to be open to notice.
 - SmartSpool makes one backup a day when you open it and keeps 30 (**Settings ▸ Backup**).
 - **Back Up Now…** writes a single file. Put a copy somewhere other than this Mac now and then.
 - **Restore…** replaces everything with a backup, after saving the current data.
-- If the inventory ever fails to open, the message offers **Restore from Backup…**. The damaged files are
-  kept beside the new one.
+- If the inventory is damaged or has gone missing, SmartSpool says so when it opens and offers
+  **Restore from Backup…**. The damaged files are kept beside the new one. For a missing inventory you can
+  also choose **Start an Empty Inventory**.
 - Your data is in `~/Library/Application Support/SmartSpool`. Removing or updating the app leaves it alone.
 
 ## Archive or remove
