@@ -131,7 +131,12 @@ private func requireConsistent(_ url: URL, _ context: Comment) async throws {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
         let spool = try await first.addSpool(NewSpool(pla(), remaining: Grams(250)))
         var executions: [UUID] = []
-        for _ in 0..<12 { executions.append(try #require(try await first.addJob(job([100])).execution).id) }
+        for _ in 0..<12 {
+            // Sliced after the spool was entered, so nothing could already be counted.
+            var item = job([100])
+            item.metadata.slicedAt = Date()
+            executions.append(try #require(try await first.addJob(item).execution).id)
+        }
         let use = [Consumption(tool: 0, spoolID: spool.id, grams: Grams(100), basis: .estimated)]
         let succeeded = await withTaskGroup(of: Bool.self) { group in
             for (index, id) in executions.enumerated() {

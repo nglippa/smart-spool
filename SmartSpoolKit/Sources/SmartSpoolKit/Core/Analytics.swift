@@ -109,36 +109,30 @@ extension LibrarySnapshot {
         }
     }
 
-    /// Spools whose count might already include a print that is about to be recorded: the last thing
-    /// that happened to them was a count, or they were counted since this print was added (or since
-    /// it was last deducted). Pass `nil` for a print being entered by hand.
+    /// Spools whose current count might already include a print that is about to be recorded. A count
+    /// includes a print that ran before it, and the only proof a print ran afterwards is that its file
+    /// did not exist yet. Pass `nil` for a print being entered by hand.
     public func spoolsNeedingCountAnswer(executionID: UUID?) -> Set<UUID> {
+        let execution = executions.first { $0.id == executionID }
+        let earliest = execution.flatMap { job($0.jobID)?.metadata.slicedAt } ?? .distantPast
+        return Set(standingCounts.filter { $0.date >= earliest }.map(\.spoolID))
+    }
+
+    /// The latest statement of what was on a spool, and what it said was left.
+    public func latestCount(_ spoolID: UUID) -> (entry: LedgerEntry, remaining: Grams)? {
+        guard let entry = standingCounts.last(where: { $0.spoolID == spoolID }) else { return nil }
+        let upTo = ledger.prefix { $0.id != entry.id }.filter { $0.spoolID == spoolID }
+        return (entry, upTo.map(\.delta).total() + entry.delta)
+    }
+
+    /// Weighings, set amounts, and spools that were added already part-used. Oldest first.
+    private var standingCounts: [LedgerEntry] {
         let reversed = reversedEntryIDs
-        let created = executions.first { $0.id == executionID }?.createdAt ?? .distantFuture
-        var lastIsCount: [UUID: Bool] = [:]
-        var deducted: Set<UUID> = []
-        var needing: Set<UUID> = []
-        // Deductions that changed nothing because a count already included them.
-        let covered = Set(
-            ledger.filter { $0.note == LedgerKind.coveredNote && !reversed.contains($0.id) }
-                .compactMap { entry in entry.executionID.map { "\($0) \(entry.tool ?? 0) \(entry.spoolID)" } })
-        for entry in ledger {
-            if let executionID, entry.executionID == executionID, entry.kind.isConsumption {
-                deducted.insert(entry.spoolID)
-            }
-            guard entry.kind != .correction, !reversed.contains(entry.id) else { continue }
-            // A purge or adjustment after weighing says nothing about an earlier print, so only a
-            // later print that took filament settles it.
-            if entry.kind.isCount {
-                lastIsCount[entry.spoolID] = true
-            } else if let id = entry.executionID, !covered.contains("\(id) \(entry.tool ?? 0) \(entry.spoolID)") {
-                lastIsCount[entry.spoolID] = false
-            }
-            if entry.kind.isCount && (deducted.contains(entry.spoolID) || entry.date >= created) {
-                needing.insert(entry.spoolID)
-            }
+        let full = Dictionary(spools.map { ($0.id, $0.originalNetWeight) }, uniquingKeysWith: { first, _ in first })
+        return ledger.filter { entry in
+            !reversed.contains(entry.id)
+                && (entry.kind.isCount || (entry.kind == .initial && entry.delta != full[entry.spoolID]))
         }
-        return needing.union(lastIsCount.filter(\.value).keys)
     }
 
     public func cost(of entries: [LedgerEntry]) -> Money {
@@ -220,5 +214,16 @@ extension LibrarySnapshot {
         executions.filter { $0.state == .completed }
             .compactMap { job($0.jobID)?.metadata.estimatedSeconds }
             .reduce(0, +)
+    }
+}
+
+/// A yes-or-no answer that only applies to the spool it was given about.
+public struct CountAnswer: Equatable, Sendable {
+    private var spoolID: UUID?
+    private var included: Bool?
+    public init() {}
+    public subscript(spool: UUID?) -> Bool? {
+        get { spool != nil && spool == spoolID ? included : nil }
+        set { (spoolID, included) = (spool, newValue) }
     }
 }

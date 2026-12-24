@@ -4,6 +4,7 @@ import Foundation
 struct SliceFields {
     var slicerName: String?
     var slicerVersion: String?
+    var slicedAt: Date?
     /// Results of slicing: filament used, cost, time.
     var stats: [String: String] = [:]
     /// The slicer's settings.
@@ -145,11 +146,13 @@ struct SliceFields {
 
         let perToolCost = tools.compactMap(\.cost).reduce(0, +)
         let model = Self.strings(config["printer_model"]).first ?? ""
-        return SliceMetadata(
+        var metadata = SliceMetadata(
             slicerName: slicerName, slicerVersion: slicerVersion, printerModel: model.isEmpty ? nil : model,
             estimatedSeconds: time, tools: tools,
             totalCost: total("total filament cost") ?? (perToolCost > 0 ? perToolCost : nil),
             warnings: warnings)
+        metadata.slicedAt = slicedAt
+        return metadata
     }
 
     /// Orca and Bambu keep one bed temperature list per plate type.

@@ -444,6 +444,9 @@ import Testing
         #expect(both[.originalWeight] == 1 && both[.emptyWeight] == 2)
         let unclear = columns(["Brand", "Spool Weight"], ["X", "200"])
         #expect(unclear[.originalWeight] == nil && unclear[.emptyWeight] == nil)
+        // A scale reading with the reel is neither the reel nor the roll.
+        #expect(columns(["Brand", "Net Weight", "Spool Weight"], ["X", "1000", "1150"])[.emptyWeight] == nil)
+        #expect(columns(["Brand", "Spool Weight"], ["X", "1150"])[.originalWeight] == nil)
     }
 }
 
@@ -461,5 +464,87 @@ import Testing
         #expect(spools.map(\.spool.originalNetWeight) == [Grams(1000), Grams(1000), Grams(750)])
         #expect(spools.map { $0.spool.purchaseDate.map(ValueParsing.isoDay) } == ["2026-03-04", "2026-11-30", nil])
         #expect(spools.first?.spool.notes == "café, \"quoted\"")
+    }
+}
+
+/// The question "was this print already counted?", and the facts it rests on.
+@Suite struct CountQuestionTests {
+    /// Set the remaining weight after a print, record a newer print, then the older one by hand.
+    @Test func anOlderPrintRecordedAfterANewerOneIsStillQueried() async throws {
+        let store = try makeStore()
+        let spool = try await store.addSpool(NewSpool(pla()))
+        try await store.setRemaining(spoolID: spool.id, to: Grams(962))
+        try await store.recordPrint(
+            job([50]), spoolID: spool.id, grams: Grams(50), completed: true, coveredByWeighing: false)
+        var older = job([38])
+        older.fileHash = "older"
+        await #expect(throws: InventoryError.self) {
+            try await store.recordPrint(older, spoolID: spool.id, grams: Grams(38), completed: true)
+        }
+        #expect(try await store.balance(spool.id) == Grams(912))
+    }
+
+    @Test func aFileSlicedAfterTheWeighingIsNotQueried() async throws {
+        let store = try makeStore()
+        let spool = try await store.addSpool(NewSpool(pla()))
+        try await store.weigh(spoolID: spool.id, gross: Grams(1100))
+        var item = job([100])
+        item.metadata.slicedAt = Date()
+        let execution = try #require(try await store.addJob(item).execution)
+        #expect(try await store.snapshot().spoolsNeedingCountAnswer(executionID: execution.id).isEmpty)
+    }
+
+    @Test func aPrintPlannedByHandAfterTheWeighingIsNotQueried() async throws {
+        let store = try makeStore()
+        let spool = try await store.addSpool(NewSpool(pla()))
+        try await store.weigh(spoolID: spool.id, gross: Grams(1100))
+        try await store.recordPrint(job([100]), spoolID: spool.id, grams: Grams(100), completed: false)
+        let snapshot = try await store.snapshot()
+        let planned = try #require(snapshot.executions.first)
+        #expect(snapshot.spoolsNeedingCountAnswer(executionID: planned.id).isEmpty)
+    }
+
+    @Test func aSpoolAddedPartUsedCountsAsAStatementOfItsWeight() async throws {
+        let store = try makeStore()
+        let part = try await store.addSpool(NewSpool(pla("A"), remaining: Grams(640)))
+        let full = try await store.addSpool(NewSpool(pla("B")))
+        let snapshot = try await store.snapshot()
+        #expect(snapshot.spoolsNeedingCountAnswer(executionID: nil) == [part.id])
+        #expect(snapshot.latestCount(part.id)?.remaining == Grams(640))
+        #expect(snapshot.latestCount(full.id) == nil)
+    }
+
+    @Test func theCountShownIsWhatWasLeftAtThatMoment() async throws {
+        let store = try makeStore()
+        let spool = try await store.addSpool(NewSpool(pla()))
+        try await store.weigh(spoolID: spool.id, gross: Grams(1043))
+        try await store.adjust(spoolID: spool.id, kind: .waste, delta: Grams(-13))
+        let count = try #require(try await store.snapshot().latestCount(spool.id))
+        #expect(count.entry.kind == .weighing)
+        #expect(count.remaining == Grams(843))
+    }
+
+    @Test func anAnswerDoesNotFollowTheUserToAnotherSpool() {
+        var answer = CountAnswer()
+        let first = UUID()
+        answer[first] = true
+        #expect(answer[first] == true)
+        #expect(answer[UUID()] == nil)
+        #expect(answer[nil] == nil)
+    }
+
+    @Test(arguments: [
+        "prusaslicer-2.9.8-plain.gcode", "prusaslicer-2.9.8-binary.bgcode", "prusaslicer-2.9.7-multi.gcode",
+    ])
+    func realFilesSayWhenTheyWereSliced(name: String) throws {
+        let slicedAt = try SliceReader.read(url: fixture(name), displayName: nil).metadata.slicedAt
+        #expect(slicedAt.map(ValueParsing.isoDay)?.hasPrefix("2026-12-") == true)
+    }
+
+    @Test func aSliceTimeWithoutAZoneOrInTheFutureProvesNothing() {
+        #expect(TextGCode.producedDate("2026-12-01 at 10:00:00 UTC") != nil)
+        #expect(TextGCode.producedDate("2026-12-01 at 10:00:00") == nil)
+        #expect(TextGCode.producedDate("2999-01-01 at 10:00:00 UTC") == nil)
+        #expect(TextGCode.producedDate("yesterday") == nil)
     }
 }

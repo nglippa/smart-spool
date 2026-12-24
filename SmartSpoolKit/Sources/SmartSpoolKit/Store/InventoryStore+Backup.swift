@@ -1,5 +1,16 @@
 import Foundation
 
+/// What can be said about a database before opening it.
+public enum DatabaseHealth: Equatable, Sendable {
+    case fine
+    /// Unreadable or inconsistent.
+    case damaged
+    /// No database, but traces that there was one.
+    case missing
+    /// Written by a later version of the app.
+    case newer
+}
+
 extension InventoryStore {
     public static let backupExtension = "smartspool"
     private static let automaticPrefix = "SmartSpool-auto-"
@@ -34,6 +45,10 @@ extension InventoryStore {
 
         do {
             try manager.copyItem(at: source, to: copy)
+            // A database picked straight from a folder may keep its newest changes beside it.
+            if manager.fileExists(atPath: source.path + "-wal") {
+                try manager.copyItem(atPath: source.path + "-wal", toPath: copy.path + "-wal")
+            }
             let probe = try SQLiteDatabase(path: copy.path)
             guard try probe.scalar("PRAGMA application_id").int == Schema.applicationID,
                 try probe.scalar("PRAGMA integrity_check").text == "ok"
@@ -59,7 +74,14 @@ extension InventoryStore {
             safety = safetyDirectory.appendingPathComponent(
                 "SmartSpool-before-restore-\(stamp)-\(UUID().uuidString.prefix(4)).\(Self.backupExtension)")
         }
-        try backup(to: safety)
+        do {
+            try backup(to: safety)
+        } catch {
+            throw InventoryError.database(
+                "The current inventory could not be copied, so nothing was replaced. "
+                    + "Quit SmartSpool and open it again; if it is damaged, it will offer to restore. "
+                    + "(\(error.localizedDescription))")
+        }
         try database.copyContents(from: SQLiteDatabase(path: staged.path))
     }
 
@@ -68,10 +90,7 @@ extension InventoryStore {
     public static func recover(databaseAt url: URL, from backup: URL) async throws {
         let manager = FileManager.default
         // A newer SmartSpool's data is not damaged; replacing it with an old backup would lose work.
-        if let existing = try? SQLiteDatabase(path: url.path),
-            (try? existing.scalar("PRAGMA application_id").int) == Schema.applicationID,
-            let version = try? existing.scalar("PRAGMA user_version").int, version > Schema.migrations.count
-        {
+        if await inspect(databaseAt: url, backups: url.deletingLastPathComponent()) == .newer {
             throw InventoryError.incompatibleDatabase(
                 "This inventory was saved by a newer SmartSpool. Update the app instead of restoring a backup.")
         }
@@ -88,16 +107,71 @@ extension InventoryStore {
         let incoming = URL(fileURLWithPath: url.path + ".incoming")
         try? manager.removeItem(at: incoming)
         try manager.copyItem(at: staged, to: incoming)
-        let suffix = "damaged-\(timestamp(Date()))-\(UUID().uuidString.prefix(4))"
-        for name in ["", "-wal", "-shm"] {
-            let file = URL(fileURLWithPath: url.path + name)
-            guard manager.fileExists(atPath: file.path) else { continue }
-            try manager.copyItem(at: file, to: URL(fileURLWithPath: url.path + "." + suffix + name))
-        }
+        try keepAside(databaseAt: url)
         for name in ["-wal", "-shm"] { try? manager.removeItem(atPath: url.path + name) }
         // One atomic step: there is a database at this path before, during and after.
         guard rename(incoming.path, url.path) == 0 else {
             throw InventoryError.database("The backup could not be put in place. Nothing was lost.")
+        }
+    }
+
+    /// Copies the database files, byte for byte, beside themselves. Nothing is deleted.
+    private static func keepAside(databaseAt url: URL) throws {
+        let manager = FileManager.default
+        let suffix = "damaged-\(timestamp(Date()))-\(UUID().uuidString.prefix(4))"
+        for name in ["", "-wal", "-shm"] {
+            let file = url.path + name
+            guard manager.fileExists(atPath: file) else { continue }
+            try manager.copyItem(atPath: file, toPath: url.path + "." + suffix + name)
+        }
+    }
+
+    /// For a missing inventory the user chooses not to restore: keeps any remains, then clears the way.
+    public static func setAside(databaseAt url: URL) throws {
+        try keepAside(databaseAt: url)
+        for name in ["", "-wal", "-shm"] where FileManager.default.fileExists(atPath: url.path + name) {
+            try FileManager.default.removeItem(atPath: url.path + name)
+        }
+    }
+
+    /// Looks at a database without opening the real files, which could rewrite them.
+    public static func inspect(databaseAt url: URL, backups: URL) async -> DatabaseHealth {
+        let manager = FileManager.default
+        func size(_ path: String) -> Int {
+            ((try? manager.attributesOfItem(atPath: path))?[.size] as? Int) ?? 0
+        }
+        // Shorter than SQLite's header: there is no database here.
+        if size(url.path) < 100 {
+            let saved = (try? manager.contentsOfDirectory(atPath: backups.path)) ?? []
+            let hadData = size(url.path + "-wal") > 0 || saved.contains { $0.hasSuffix("." + backupExtension) }
+            return hadData ? .missing : .fine
+        }
+        let working = manager.temporaryDirectory.appendingPathComponent("inspect-\(UUID().uuidString)")
+        defer { try? manager.removeItem(at: working) }
+        let copy = working.appendingPathComponent("copy.sqlite")
+        do {
+            try manager.createDirectory(at: working, withIntermediateDirectories: true)
+            try manager.copyItem(atPath: url.path, toPath: copy.path)
+            if manager.fileExists(atPath: url.path + "-wal") {
+                try manager.copyItem(atPath: url.path + "-wal", toPath: copy.path + "-wal")
+            }
+        } catch {
+            // Could not look (no space, no permission): let the normal open report what is wrong.
+            return .fine
+        }
+        do {
+            let probe = try SQLiteDatabase(path: copy.path)
+            if try probe.scalar("PRAGMA application_id").int == Schema.applicationID,
+                let version = try probe.scalar("PRAGMA user_version").int, version > Schema.migrations.count
+            {
+                return .newer
+            }
+            // Damage can sit in pages that loading never reads but a backup would fail on.
+            guard try probe.scalar("PRAGMA integrity_check").text == "ok" else { return .damaged }
+            _ = try await InventoryStore(url: copy).snapshot()
+            return .fine
+        } catch {
+            return .damaged
         }
     }
 

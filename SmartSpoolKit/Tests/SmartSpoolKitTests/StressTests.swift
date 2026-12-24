@@ -27,9 +27,8 @@ private struct Model {
         var undone = false
         /// Something older was corrected after this count, so the count can no longer be taken back.
         var locked = false
-        var isOffset = false
-        /// A print that actually took filament, which answers any earlier count.
-        var tookFilament = false
+        /// Added already part-used: a statement of what was there, which cannot be undone.
+        var isPartUsed = false
         var order = 0
     }
     struct Print {
@@ -38,7 +37,8 @@ private struct Model {
         var toolGrams: [Int64]
         var state = ExecutionState.imported
         var changes: [Int] = []
-        var addedAt = 0
+        /// How far the history had got when the file was sliced; unknown for some files.
+        var slicedAfter: Int?
     }
 
     var weight: [UUID: Int64] = [:]
@@ -52,14 +52,14 @@ private struct Model {
 
     @discardableResult
     mutating func record(
-        _ spool: UUID, _ delta: Int64, weighing: Bool = false, consumption: Bool = false, offset: Bool = false
+        _ spool: UUID, _ delta: Int64, weighing: Bool = false, consumption: Bool = false, partUsed: Bool = false
     ) -> Int {
         weight[spool, default: 0] += delta
         changes.append(
             Change(
                 spool: spool, milligrams: delta, sequence: changes.count, isWeighing: weighing,
                 isConsumption: consumption))
-        changes[changes.count - 1].isOffset = offset
+        changes[changes.count - 1].isPartUsed = partUsed
         return changes.count - 1
     }
 
@@ -86,15 +86,12 @@ private struct Model {
         return true
     }
 
-    /// Would a person need to say whether a count already includes this print?
+    /// Would a person need to say whether a count already includes this print? Yes, unless every
+    /// statement of the spool's weight was made before the print's file existed.
     func needsCountAnswer(_ spool: UUID, for print: Print) -> Bool {
-        // Offsets and removals are bookkeeping, not events a person would call "the last thing".
-        let events = changes.filter { $0.spool == spool && !$0.undone && !$0.isOffset }
-        if events.last(where: { $0.isWeighing || $0.tookFilament })?.isWeighing == true { return true }
-        return events.contains { event in
-            event.isWeighing
-                && (event.sequence >= print.addedAt
-                    || print.changes.contains { changes[$0].spool == spool && changes[$0].sequence < event.sequence })
+        changes.contains {
+            $0.spool == spool && !$0.undone && ($0.isWeighing || $0.isPartUsed)
+                && $0.sequence >= (print.slicedAfter ?? 0)
         }
     }
 
@@ -181,7 +178,7 @@ private let noop = Outcome(name: "noop", succeeded: true)
             let added = try await store.addSpool(NewSpool(spool, remaining: Grams(milligrams: remaining)))
             model.spools.append(added.id)
             model.emptyWeight[added.id] = 200_000
-            model.record(added.id, remaining)
+            model.record(added.id, remaining, partUsed: remaining != 1_000_000)
             return Outcome(name: "add", succeeded: true)
         }
         let spool = model.spools.randomElement(using: &random)!
@@ -245,9 +242,11 @@ private let noop = Outcome(name: "noop", succeeded: true)
                         ToolUsage(tool: $0.offset, grams: Grams(milligrams: $0.element))
                     }))
             job.fileHash = UUID().uuidString
+            let timed = Int.random(in: 0..<3, using: &random) > 0
+            if timed { job.metadata.slicedAt = Date() }
             let execution = try #require(try await store.addJob(job).execution)
             model.prints.append(
-                Model.Print(id: execution.id, jobID: job.id, toolGrams: toolGrams, addedAt: model.changes.count))
+                Model.Print(id: execution.id, jobID: job.id, toolGrams: toolGrams, slicedAfter: timed ? model.changes.count : nil))
             // Importing the same file again never creates a second print.
             #expect(try await store.addJob(job).isDuplicate)
             return Outcome(name: "import job", succeeded: true)
@@ -277,7 +276,7 @@ private let noop = Outcome(name: "noop", succeeded: true)
                     if trial.removed.contains(use.spoolID)
                         && print.changes.contains(where: { model.changes[$0].spool == use.spoolID })
                     {
-                        trial.prints[index].changes.append(trial.record(use.spoolID, grams, offset: true))
+                        trial.prints[index].changes.append(trial.record(use.spoolID, grams))
                         trial.prints[index].changes.append(trial.record(use.spoolID, -grams, consumption: true))
                         continue
                     }
@@ -290,10 +289,9 @@ private let noop = Outcome(name: "noop", succeeded: true)
                         break
                     }
                     if covered {
-                        trial.prints[index].changes.append(trial.record(use.spoolID, grams, offset: true))
+                        trial.prints[index].changes.append(trial.record(use.spoolID, grams))
                     }
                     trial.prints[index].changes.append(trial.record(use.spoolID, -grams, consumption: true))
-                    trial.changes[trial.changes.count - 1].tookFilament = !covered
                 }
                 trial.prints[index].state = state
             }
@@ -329,7 +327,7 @@ private let noop = Outcome(name: "noop", succeeded: true)
             model.prints.append(
                 Model.Print(
                     id: execution.id, jobID: source.jobID, toolGrams: source.toolGrams, state: .planned,
-                    addedAt: model.changes.count))
+                    slicedAfter: source.slicedAfter))
             return Outcome(name: "print again", succeeded: true)
 
         case 86..<89:
@@ -353,7 +351,8 @@ private let noop = Outcome(name: "noop", succeeded: true)
             try #require(imported.count == weights.count)
             for id in imported {
                 model.spools.append(id)
-                model.record(id, snapshot.remaining(id).milligrams)
+                let remaining = snapshot.remaining(id).milligrams
+                model.record(id, remaining, partUsed: remaining != 1_000_000)
             }
             #expect(imported.map { model.weight[$0]! }.sorted() == weights.sorted())
             guard Bool.random(using: &random) else { return Outcome(name: "import", succeeded: true) }

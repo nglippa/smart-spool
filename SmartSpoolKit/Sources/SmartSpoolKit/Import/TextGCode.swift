@@ -117,8 +117,20 @@ enum TextGCode {
         if inConfig { parse.cutOff = true }
     }
 
+    /// Reads "2026-12-24 at 19:42:46 UTC". A time without a zone, or in the future, proves nothing.
+    static func producedDate(_ text: String) -> Date? {
+        let words = text.split(separator: " ")
+        guard words.count >= 4, words[1] == "at", words[3] == "UTC",
+            let date = try? Date("\(words[0])T\(words[2])Z", strategy: .iso8601),
+            date <= Date()
+        else { return nil }
+        return date
+    }
+
     static func setSlicer(_ text: String, _ fields: inout SliceFields) {
-        let product = text.components(separatedBy: " on ").first ?? text
+        let parts = text.components(separatedBy: " on ")
+        let product = parts.first ?? text
+        if parts.count > 1 { fields.slicedAt = producedDate(parts[1]) }
         let words = product.split(separator: " ", maxSplits: 1)
         guard let name = words.first else { return }
         fields.slicerName = String(name.prefix(60))

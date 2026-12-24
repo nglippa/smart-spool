@@ -69,6 +69,11 @@ struct AppPaths {
         if let override = ProcessInfo.processInfo.environment["SMARTSPOOL_DATA_DIR"] {
             return AppPaths(root: URL(fileURLWithPath: override, isDirectory: true))
         }
+        // Unit tests run inside the real app, which must not open the real inventory.
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            return AppPaths(
+                root: FileManager.default.temporaryDirectory.appendingPathComponent("SmartSpool-app-tests-\(UUID())"))
+        }
         return AppPaths(root: URL.applicationSupportDirectory.appendingPathComponent("SmartSpool", isDirectory: true))
     }
 }
@@ -79,6 +84,8 @@ final class AppModel {
     private(set) var isReady = false
     /// Set when the database cannot be opened; the app then offers no editing.
     private(set) var fatalMessage: String?
+    /// Why, when the files themselves are the problem: it decides what can be offered.
+    private(set) var health = DatabaseHealth.fine
 
     var section: SidebarItem = .overview
     var selectedSpoolID: UUID?
@@ -151,7 +158,30 @@ final class AppModel {
         }
     }
 
-    private func open() async {
+    /// For an inventory that has disappeared when the user does not want a backup back.
+    func startEmpty() {
+        do {
+            try InventoryStore.setAside(databaseAt: paths.database)
+            fatalMessage = nil
+            health = .fine
+            starting = Task { await open(inspecting: false) }
+        } catch {
+            fatalMessage = error.localizedDescription
+        }
+    }
+
+    private func open(inspecting: Bool = true) async {
+        if !isDemo && inspecting {
+            health = await InventoryStore.inspect(databaseAt: paths.database, backups: paths.backups)
+            fatalMessage =
+                switch health {
+                case .fine: nil
+                case .damaged: "The inventory file is damaged."
+                case .missing: "The inventory file is missing, but SmartSpool has been used on this Mac before."
+                case .newer: "It was saved by a newer version of SmartSpool. Update the app to open it."
+                }
+            if fatalMessage != nil { return }
+        }
         do {
             let store = try InventoryStore(url: isDemo ? nil : paths.database)
             self.store = store

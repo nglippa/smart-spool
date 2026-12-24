@@ -115,6 +115,9 @@ enum BinaryGCode {
         var fields = SliceFields()
         fields.warnings = warnings
         if let producer = sections[.file]?["Producer"] { TextGCode.setSlicer(producer, &fields) }
+        if let produced = sections.values.lazy.compactMap({ $0["Produced on"] }).first {
+            fields.slicedAt = TextGCode.producedDate(produced)
+        }
         let printer = sections[.printer] ?? [:]
         fields.stats = printer.merging(sections[.print] ?? [:]) { _, preferred in preferred }
         fields.config = printer.merging(sections[.slicer] ?? [:]) { _, preferred in preferred }

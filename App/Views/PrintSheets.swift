@@ -10,8 +10,8 @@ struct FinishSheet: View {
         var spoolID: UUID?
         var grams: String
         var measured: Bool
-        /// The user's answer to "was the spool weighed after this print?"
-        var covered: Bool?
+        /// Whether the chosen spool's last count already includes this print.
+        var answer = CountAnswer()
     }
 
     let execution: PrintExecution
@@ -36,7 +36,7 @@ struct FinishSheet: View {
 
     private var isUnanswered: Bool {
         lines.contains { line in
-            line.spoolID.map(needingAnswer.contains) == true && line.covered == nil
+            line.spoolID.map(needingAnswer.contains) == true && line.answer[line.spoolID] == nil
         }
     }
 
@@ -54,14 +54,13 @@ struct FinishSheet: View {
             ForEach($lines) { $line in
                 Section("Tool \(line.id + 1)") {
                     SpoolPicker(title: "Spool", material: line.material, selection: $line.spoolID)
-                        .onChange(of: line.spoolID) { line.covered = nil }
                     TextField("Filament used (g)", text: $line.grams).accessibilityLabel("Filament used (g)")
                     if let estimate = line.estimate {
                         LabeledContent("Slicer estimate", value: estimate.formatted)
                     }
                     Toggle("I measured this amount with a scale", isOn: $line.measured)
                     if let spoolID = line.spoolID, needingAnswer.contains(spoolID) {
-                        CountQuestion(answer: $line.covered)
+                        CountQuestion(spoolID: spoolID, grams: line.grams, answer: $line.answer[spoolID])
                     }
                 }
             }
@@ -111,7 +110,7 @@ struct FinishSheet: View {
             consumption.append(
                 Consumption(
                     tool: line.id, spoolID: spoolID, grams: grams, basis: basis,
-                    coveredByWeighing: needingAnswer.contains(spoolID) ? line.covered : nil))
+                    coveredByWeighing: needingAnswer.contains(spoolID) ? line.answer[spoolID] : nil))
         }
         let id = execution.id
         let outcome = outcome
@@ -134,7 +133,7 @@ struct RecordPrintSheet: View {
     @State private var minutes = ""
     @State private var completed = true
 
-    @State private var covered: Bool?
+    @State private var answer = CountAnswer()
     /// Fixed for this sheet, so submitting twice records one print.
     @State private var jobID = UUID()
 
@@ -147,9 +146,8 @@ struct RecordPrintSheet: View {
             Section("Record a print") {
                 TextField("Name", text: $name, prompt: Text("Bracket, gift box…")).accessibilityLabel("Name")
                 SpoolPicker(title: "Spool", material: nil, selection: $spoolID)
-                    .onChange(of: spoolID) { covered = nil }
-                if asksAboutCount {
-                    CountQuestion(answer: $covered)
+                if asksAboutCount, let spoolID {
+                    CountQuestion(spoolID: spoolID, grams: grams, answer: $answer[spoolID])
                 }
                 TextField("Filament used or expected (g)", text: $grams).accessibilityLabel("Filament used or expected (g)")
                 TextField("Print time in minutes (optional)", text: $minutes).accessibilityLabel("Print time in minutes (optional)")
@@ -162,6 +160,7 @@ struct RecordPrintSheet: View {
         .sheetButtons(
             confirm: completed ? "Record and Deduct" : "Add as Planned",
             isDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty || (UserInput.number(grams) ?? 0) <= 0
+                || (asksAboutCount && answer[spoolID] == nil)
                 || (completed && spoolID == nil),
             cancel: { dismiss() }, action: record
         )
@@ -182,7 +181,7 @@ struct RecordPrintSheet: View {
         let entered = job
         let completed = completed
         let spoolID = spoolID
-        let covered = asksAboutCount ? covered : nil
+        let covered = asksAboutCount ? answer[spoolID] : nil
         if await model.perform({
             try await $0.recordPrint(
                 entered, spoolID: spoolID, grams: amount, completed: completed, coveredByWeighing: covered)
@@ -194,13 +193,39 @@ struct RecordPrintSheet: View {
 
 /// Asked when a spool's count might already include the print. Deliberately has no default.
 struct CountQuestion: View {
+    let spoolID: UUID
+    let grams: String
     @Binding var answer: Bool?
+    @Environment(AppModel.self) private var model
+
+    private var reason: String {
+        guard let count = model.snapshot.latestCount(spoolID) else { return "" }
+        let when = count.entry.date.formatted(date: .abbreviated, time: .shortened)
+        let left = count.remaining.formatted
+        let what =
+            switch count.entry.kind {
+            case .weighing: "You weighed this spool on \(when), and it had \(left) left."
+            case .stockCount: "You set this spool to \(left) left on \(when)."
+            default: "You added this spool on \(when) already part-used, with \(left) left."
+            }
+        return what + " If this print had already finished by then, its filament was already gone, "
+            + "so it must not be subtracted again."
+    }
+
+    private var amount: String {
+        UserInput.number(grams).map { Grams($0).formatted } ?? "the filament"
+    }
 
     var body: some View {
-        Picker("Was this spool last weighed or set after this print?", selection: $answer) {
-            Text("Choose…").tag(Bool?.none)
-            Text("No: deduct the filament").tag(Bool?.some(false))
-            Text("Yes: it is already included").tag(Bool?.some(true))
+        VStack(alignment: .leading, spacing: 6) {
+            Text("When did this print finish?").font(.headline)
+            Text(reason).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Picker("When did this print finish?", selection: $answer) {
+                Text("After that: subtract \(amount)").tag(Bool?.some(false))
+                Text("Before that: subtract nothing").tag(Bool?.some(true))
+            }
+            .pickerStyle(.radioGroup)
+            .labelsHidden()
         }
     }
 }

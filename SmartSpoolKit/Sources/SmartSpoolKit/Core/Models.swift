@@ -212,6 +212,8 @@ public struct SliceMetadata: Hashable, Codable, Sendable {
     public var totalCost: Double?
     /// Things the importer could not determine, shown to the user.
     public var warnings: [String]
+    /// The earliest this can have been printed: when the slicer wrote or exported the file.
+    public var slicedAt: Date?
 
     public init(
         slicerName: String? = nil, slicerVersion: String? = nil, printerModel: String? = nil,

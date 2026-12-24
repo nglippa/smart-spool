@@ -29,9 +29,13 @@ public enum SpreadsheetImporter {
             let values = sheet.rows.dropFirst(headerRow + 1).prefix(500).compactMap {
                 column < $0.count ? Double($0[column].replacingOccurrences(of: ",", with: "")) : nil
             }
+            // Only values that can be nothing else are used; anything odd is left for the user to choose.
+            let rolls: Set<Double> = [0.5, 0.75, 1, 2, 2.5, 3, 5, 500, 750, 800, 1000, 2000, 2500, 3000, 5000]
             if columns[.originalWeight] != nil {
-                if columns[.emptyWeight] == nil { columns[.emptyWeight] = column }
-            } else if !values.isEmpty && values.allSatisfy({ $0 >= 400 || ($0 > 0 && $0 <= 5.5) }) {
+                if columns[.emptyWeight] == nil && !values.isEmpty && values.allSatisfy({ $0 >= 50 && $0 < 400 }) {
+                    columns[.emptyWeight] = column
+                }
+            } else if !values.isEmpty && values.allSatisfy(rolls.contains) {
                 columns[.originalWeight] = column
             }
         }

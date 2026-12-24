@@ -46,8 +46,9 @@ func run() {
         return report("No G-code file was given.")
     }
     do {
-        let slice = try SliceReader.read(
+        var slice = try SliceReader.read(
             url: URL(fileURLWithPath: path), displayName: environment["SLIC3R_PP_OUTPUT_NAME"])
+        slice.metadata.slicedAt = slice.metadata.slicedAt ?? Date()
         try SlicerInbox.deposit(slice, into: root.appendingPathComponent("Inbox", isDirectory: true))
     } catch {
         report(error.localizedDescription)

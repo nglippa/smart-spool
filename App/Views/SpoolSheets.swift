@@ -302,6 +302,12 @@ struct AdjustSheet: View {
                 }
                 TextField("Grams", text: $amount).accessibilityLabel("Grams")
                 TextField("Note", text: $note).accessibilityLabel("Note")
+                if action == .waste || action == .maintenance, let count = model.snapshot.latestCount(spool.id) {
+                    Text(
+                        "Only record filament you are removing now. Anything already gone on \(count.entry.date.formatted(date: .abbreviated, time: .shortened)), when this spool's weight was last entered, is already allowed for."
+                    )
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
         .formStyle(.grouped)
