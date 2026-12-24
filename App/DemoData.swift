@@ -41,12 +41,12 @@ enum DemoData {
         ]
         for print in prints {
             let spool = spools[print.1]
-            let job = PrintJob(
-                name: print.0,
-                metadata: SliceMetadata(
-                    estimatedSeconds: Int(print.3 * 3600),
-                    tools: [ToolUsage(tool: 0, grams: Grams(print.2), material: spool.material)]),
-                importedAt: ago(print.4))
+            var metadata = SliceMetadata(
+                estimatedSeconds: Int(print.3 * 3600),
+                tools: [ToolUsage(tool: 0, grams: Grams(print.2), material: spool.material)])
+            // Sliced after the part-used spools were added, so none of these needs the weighing question.
+            metadata.slicedAt = ago(print.4)
+            let job = PrintJob(name: print.0, metadata: metadata, importedAt: ago(print.4))
             guard let execution = try await store.addJob(job).execution else { continue }
             try await store.finish(
                 execution.id, as: print.5,

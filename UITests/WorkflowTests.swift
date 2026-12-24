@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 /// Drives the real app against a throwaway data folder; the user's inventory is never touched.
@@ -35,6 +36,19 @@ final class WorkflowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "SmartSpool did not come to the front")
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15))
+    }
+
+    /// Hands the running app a file or link as Finder does. `XCUIApplication.open` asks for a second
+    /// instance, which the app forbids so that two copies never write one inventory.
+    private func deliver(_ url: URL) throws {
+        let running = NSRunningApplication.runningApplications(withBundleIdentifier: "dev.lippalabs.smartspool")
+        let application = try XCTUnwrap(running.first?.bundleURL, "SmartSpool is not running")
+        let opened = expectation(description: "opened")
+        NSWorkspace.shared.open([url], withApplicationAt: application, configuration: .init()) { _, error in
+            XCTAssertNil(error)
+            opened.fulfill()
+        }
+        wait(for: [opened], timeout: 10)
     }
 
     private func field(_ label: String) -> XCUIElement { app.sheets.textFields[label] }
@@ -132,7 +146,9 @@ final class WorkflowTests: XCTestCase {
         XCTAssertTrue(shows("You weighed this spool"), "It did not say why it is asking")
         XCTAssertFalse(app.sheets.buttons["Record and Deduct"].isEnabled, "It would deduct without an answer")
 
-        app.sheets.radioButtons["Before I weighed it: subtract nothing"].click()
+        // Each choice is announced with its question first, so match the end of the name.
+        app.sheets.radioButtons.matching(NSPredicate(format: "label ENDSWITH 'Before I weighed it: subtract nothing'"))
+            .firstMatch.click()
         app.sheets.buttons["Record and Deduct"].click()
         XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
         go("2")
@@ -157,7 +173,7 @@ final class WorkflowTests: XCTestCase {
         ; prusaslicer_config = end
         """.write(to: gcode, atomically: true, encoding: .utf8)
         launch()
-        app.open(gcode)
+        try deliver(gcode)
 
         XCTAssertTrue(shows("keychain"))
         for (index, maker) in ["Alpha", "Beta"].enumerated() {
@@ -181,7 +197,16 @@ final class WorkflowTests: XCTestCase {
         Hatchbox,PLA,White,"1,000",22
         """.write(to: csv, atomically: true, encoding: .utf8)
         launch()
-        app.open(csv)
+        // File ▸ Import Spreadsheet…, then the file's path in the open panel.
+        app.typeKey("i", modifierFlags: [.command, .shift])
+        let panel = app.dialogs.firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "No open panel")
+        app.typeKey("g", modifierFlags: [.command, .shift])
+        XCTAssertTrue(panel.sheets.firstMatch.waitForExistence(timeout: 5), "No Go to Folder field")
+        app.typeText(csv.path)
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(panel.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        app.typeKey(.return, modifierFlags: [])
         let button = app.sheets.buttons["Import 2 Spools"]
         XCTAssertTrue(button.waitForExistence(timeout: 10))
         button.click()
@@ -222,7 +247,7 @@ final class WorkflowTests: XCTestCase {
         XCTAssertTrue(code.waitForExistence(timeout: 5))
         let text = try XCTUnwrap(code.value as? String)
         go("6")
-        app.open(try XCTUnwrap(URL(string: "smartspool://spool/\(text)")))
+        try deliver(try XCTUnwrap(URL(string: "smartspool://spool/\(text)")))
         XCTAssertTrue(app.windows.matching(NSPredicate(format: "title BEGINSWITH 'Filament Library'")).firstMatch
             .waitForExistence(timeout: 5))
         XCTAssertTrue(shows(text))

@@ -35,6 +35,9 @@ final class AppTests: XCTestCase {
     func testScannedTextFindsTheSpool() async throws {
         let model = AppModel(arguments: ["SmartSpool", "--demo"])
         await model.start()
+        XCTAssertNil(model.fatalMessage)
+        XCTAssertNil(model.snapshot.executions.first { $0.state.isFinished == false && $0.state != .imported })
+        XCTAssertEqual(model.snapshot.executions.filter { $0.state.isFinished }.count, 10, "a demo print did not record")
         let first = try XCTUnwrap(model.snapshot.spools.first)
         for text in [first.code, first.code.lowercased(), first.id.uuidString, LabelRenderer.link(for: first), " \(first.code)\n"] {
             XCTAssertEqual(model.spool(matching: text)?.id, first.id, "did not match \(text)")
