@@ -32,7 +32,8 @@ final class WorkflowTests: XCTestCase {
     private func launch() {
         app = XCUIApplication()
         app.launchEnvironment["SMARTSPOOL_DATA_DIR"] = folder.appendingPathComponent("data").path
-        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
+        // Preferences are not isolated by the data folder: ask for the grid these tests click in.
+        app.launchArguments = ["-ApplePersistenceIgnoreState", "YES", "-libraryLayout", "gallery"]
         app.launch()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "SmartSpool did not come to the front")
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15))

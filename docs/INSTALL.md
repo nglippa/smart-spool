@@ -39,9 +39,15 @@ EVERY TIME YOU PRINT
 
 Nothing is subtracted until you press that button.
 
+Using PrusaSlicer? Open Settings in SmartSpool and follow the four steps under
+PrusaSlicer, once. After that, every file you export shows up under Print Jobs
+by itself.
+
 If SmartSpool asks "When did this print finish?", it is because you weighed the
-spool and it cannot tell whether that was before or after the print. If the print
-was already finished when you weighed, choose "subtract nothing".
+spool (or typed in how much was on it) and it cannot tell whether that was
+before or after the print. If the print was already finished then, that filament
+was already missing from the number, so choose "subtract nothing". Otherwise
+choose "subtract the filament".
 
 
 IF A NUMBER LOOKS WRONG

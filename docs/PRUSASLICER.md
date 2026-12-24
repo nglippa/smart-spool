@@ -2,23 +2,26 @@
 
 Optional. Without it, drag exported `.gcode` / `.bgcode` files onto SmartSpool.
 
-> Verified from the command line with the official PrusaSlicer 2.9.8 and 2.9.7: text and binary G-code, one
-> and two materials, files unchanged byte for byte. **Not yet tried from PrusaSlicer's window.** After
-> setting it up, export one file and check that it appears under Print Jobs.
+> Verified with the official PrusaSlicer 2.9.8. From its window: paste the line, save the profile, export
+> G-code, and the job appears in SmartSpool, both while it is open and after it was closed. From the command
+> line, with 2.9.8 and 2.9.7: text and binary G-code, one and two materials, files unchanged byte for byte.
+> Not tried: sending to a printer from PrusaSlicer, or binary G-code from its window.
 
 ## Set up
 
 1. Install SmartSpool in **Applications** first; the line below contains its location.
 2. In SmartSpool, open **Settings ▸ PrusaSlicer** and press **Copy**.
-3. In PrusaSlicer, switch to **Expert** mode.
-4. Open **Print Settings ▸ Output options ▸ Post-processing scripts** and paste the line:
+3. In PrusaSlicer, switch to **Expert** mode (the menu at the top right of the window).
+4. Open **Print Settings ▸ Output options ▸ Post-processing scripts**, click inside the box so the
+   cursor blinks, and press Command-V:
    ```
    "/Applications/SmartSpool.app/Contents/Helpers/smartspool-hook"
    ```
-5. Save the print profile. Repeat for each print profile you use.
+5. Save the print profile with the small disk icon next to its name. PrusaSlicer's own profiles cannot be
+   changed, so it asks for a new name; keep using that new profile. Repeat for each print profile you use.
 
-PrusaSlicer may ask you to confirm before it runs a post-processing script (it did from the command line).
-Check that the path shown is SmartSpool's, then allow it.
+PrusaSlicer may ask you to confirm before it runs a post-processing script. Its window did not ask in our
+test; the command line did. If it asks, check that the path shown is SmartSpool's, then allow it.
 
 From then on, exporting G-code (or sending it to the printer) adds the job to SmartSpool. If SmartSpool is
 closed, the job waits and appears the next time you open it.

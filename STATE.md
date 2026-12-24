@@ -8,26 +8,41 @@ Version 1.0.0 (build 1), 2026-12-24. **Beta. Not ready for release.** Features a
 
 | Area | Status | Evidence or what is missing |
 |---|---|---|
-| Inventory accounting | **Pass** (automated) | ledger, randomized model, concurrency |
-| Crash and interrupted writes | **Pass** (automated) | processes killed mid-write and mid-restore; power loss not tested |
-| Independent review | **Pass, with a gap** | two rounds; the fixes for the second were not re-reviewed |
-| PrusaSlicer files and hook | **Pass** (real slicer, command line) | not from its window |
-| PrusaLink printer status | **Unverified** | simulated only |
+| Inventory accounting | **Pass** (automated) | ledger, randomized model, simulated physical spools, concurrency |
+| Crash, damaged data, restore | **Pass** (automated, restore also by hand) | power loss not tested |
+| Independent review | **Pass, with a gap** | three rounds; the fixes for the last one were not re-reviewed |
+| PrusaSlicer | **Pass** (real slicer 2.9.8, window and command line) | sending to a printer not tried |
+| Screen-driven tests | **Pass** | 10 of 10 in three consecutive runs (`scripts/test.sh --gui --runs 3`) |
+| Visual | **Reviewed** | main screens and dialogs, light and dark, smallest window |
+| Accessibility | **Unverified** | no VoiceOver, keyboard-only or large-text check |
+| Install from DMG | **Pass on this Mac** | not a downloaded copy, a second Mac, Intel hardware or an update |
+| PrusaLink printer status | **Unverified** | simulated only; no real printer |
 | Spreadsheet import | **Unverified** for real use | generated and third-party-library files only |
-| Screen-driven tests | **Unverified** | not run since the hardening changes |
-| Visual and accessibility | **Unverified** | not reviewed for this build |
-| Install and upgrade | **Partial** | files and data checked; app window not launched |
 | Signing and notarization | **Fail** | no Developer ID; the DMG is ad-hoc signed |
 | Name clearance | **Fail** | an App Store app is called "SmartSpool"; no trademark search |
 
-## Blocking a release
-1. Three clean `scripts/test.sh --gui --runs 3` runs, then a visual check.
-2. A Developer ID certificate, then `DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh`. Without it a new
+Development has stopped. Next is user acceptance testing.
+
+## Build for acceptance testing
+`dist/SmartSpool-1.0.0-unsigned-dev.dmg`, universal (arm64 and x86_64), ad-hoc signed, not notarized.
+SHA-256 `8de5649b9cef83a67668fe28fb989428c6ffb6c1ada542c62a00ece458cdb0ce`, built from the code committed
+with this file. The DMG includes [docs/INSTALL.md](docs/INSTALL.md) as "Read Me First".
+
+To try in acceptance testing:
+1. Install from the DMG and approve it in System Settings (not tested: that prompt on a downloaded copy).
+2. Import the real spreadsheet and compare a few spools with a scale.
+3. Print something, record it, and check the number.
+4. Say which printer it is.
+
+## Blocking a public release
+1. A Developer ID certificate, then `DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh`. Without it a new
    user must approve the app in System Settings.
-3. The name.
-4. The real spreadsheet and the exact printer model.
+2. The name.
+3. The real spreadsheet and the exact printer model. Flashforge printers cannot be connected.
 
 ## Known limitations
+Full statement for users: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
+
 - PrusaLink only; Prusa Connect has no public API. MK2.5/MK3 need PrusaLink on a Raspberry Pi. Other
   brands' printers are not supported.
 - The app must be open to notice a finished print. Printer model is often not reported.

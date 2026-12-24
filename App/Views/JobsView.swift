@@ -27,6 +27,9 @@ struct JobsView: View {
                         ExecutionListRow(execution: execution).tag(execution.id)
                     }
                     .frame(minWidth: 220, idealWidth: 280, maxWidth: 380)
+                    // A job can arrive from PrusaSlicer while the list is open, and macOS
+                    // gives an inserted row the default one-line height.
+                    .environment(\.defaultMinListRowHeight, 40)
                     Group {
                         if let execution = open.first(where: { $0.id == model.selectedExecutionID }) {
                             JobDetail(execution: execution).id(execution.id)
