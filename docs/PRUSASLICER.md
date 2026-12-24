@@ -2,9 +2,9 @@
 
 Optional. Without it, drag exported `.gcode` / `.bgcode` files onto SmartSpool.
 
-> Built from PrusaSlicer's source and documentation, and tested by running the helper the way PrusaSlicer
-> does. **It has not yet been run from a real PrusaSlicer installation.** After setting it up, export one
-> file and check that it appears under Print Jobs.
+> Verified from the command line with the official PrusaSlicer 2.9.8 and 2.9.7: text and binary G-code, one
+> and two materials, files unchanged byte for byte. **Not yet tried from PrusaSlicer's window.** After
+> setting it up, export one file and check that it appears under Print Jobs.
 
 ## Set up
 
@@ -16,6 +16,9 @@ Optional. Without it, drag exported `.gcode` / `.bgcode` files onto SmartSpool.
    "/Applications/SmartSpool.app/Contents/Helpers/smartspool-hook"
    ```
 5. Save the print profile. Repeat for each print profile you use.
+
+PrusaSlicer may ask you to confirm before it runs a post-processing script (it did from the command line).
+Check that the path shown is SmartSpool's, then allow it.
 
 From then on, exporting G-code (or sending it to the printer) adds the job to SmartSpool. If SmartSpool is
 closed, the job waits and appears the next time you open it.
@@ -37,6 +40,7 @@ because the script is missing.
 
 ## Limits
 
+- Grams need a filament density. A profile without one reports 0 g, and SmartSpool asks you for the amount.
 - `.3mf` project files contain no filament estimate and are not imported. Export G-code instead.
 - Binary G-code is read from its metadata blocks. Heatshrink-compressed metadata blocks are not decoded.
 - OrcaSlicer and Bambu Studio files are parsed on a best-effort basis from their documented comment formats

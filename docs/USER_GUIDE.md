@@ -9,6 +9,8 @@
    notes say what SmartSpool assumed.
 4. Press **Import**. A backup is made first.
 
+Replacing an existing spreadsheet? Follow [SPREADSHEET_MIGRATION.md](SPREADSHEET_MIGRATION.md).
+
 To take an import back: **Settings ▸ Spreadsheets and export ▸ Undo**. Spools you have used since are kept.
 
 Your spreadsheet file is only read, never changed. Keep it until you trust the numbers here.
@@ -39,8 +41,12 @@ failed or cancelled print, enter what was actually used.
 ## Fix a mistake
 
 Nothing is erased; corrections are added. In **Print History** you can undo a print and record it again.
-In a spool's history you can reverse an adjustment or a weighing. If you weighed a spool after the print
-you are correcting, SmartSpool asks whether the scale already includes it, so it is not deducted twice.
+In a spool's history you can reverse an adjustment or a weighing, as long as nothing recorded since depends
+on it; otherwise weigh the spool or set the remaining weight again.
+
+Weighing a spool, or setting its remaining weight, is a count of what is really there. If a print you record
+might already be part of that count, SmartSpool asks, and will not guess. Answer **Yes** if you counted
+after the print finished.
 
 ## Labels
 
@@ -59,6 +65,8 @@ until you confirm. The app has to be open to notice.
 - SmartSpool makes one backup a day when you open it and keeps 30 (**Settings ▸ Backup**).
 - **Back Up Now…** writes a single file. Put a copy somewhere other than this Mac now and then.
 - **Restore…** replaces everything with a backup, after saving the current data.
+- If the inventory ever fails to open, the message offers **Restore from Backup…**. The damaged files are
+  kept beside the new one.
 - Your data is in `~/Library/Application Support/SmartSpool`. Removing or updating the app leaves it alone.
 
 ## Archive or remove

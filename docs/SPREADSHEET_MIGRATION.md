@@ -1,0 +1,45 @@
+# Moving from the spreadsheet, and checking it worked
+
+Do this once, with the spreadsheet you actually use. The spreadsheet is only read, never changed.
+
+## Before
+
+1. Save a copy of the spreadsheet somewhere safe, dated.
+2. In the copy, note four numbers: how many spools you own, the total grams remaining, the total original
+   grams, and the total spent. A `=SUM()` at the bottom of each column will do (remove those total rows,
+   or leave a blank row above them and untick them in the preview).
+3. Weigh two or three spools and write the results down. These are your spot checks.
+
+## Import
+
+1. **File ▸ Import Spreadsheet…** and choose the file.
+2. Check every column match, the weight unit and the date order. A column headed only "Spool Weight" can
+   mean the full roll or the empty reel, so look at what SmartSpool chose.
+3. Read each orange note. "Assuming 1 kg" means a spool's original weight was not found.
+4. Red rows are not imported. Fix them in the copy and start again, so nothing is left behind.
+5. Press **Import**.
+
+## Reconcile
+
+1. **File ▸ Export Inventory…** and open the export next to your copy.
+2. Compare the four numbers. They should match exactly; weights are kept to the milligram.
+3. Compare ten rows picked from across the sheet, including the first, the last, any part-used spool and
+   any with a quantity above one.
+4. If anything differs, use **Settings ▸ Spreadsheets and export ▸ Undo**, correct the column match or
+   the copy, and import again. Undo keeps any spool you have used since, so reconcile before recording
+   prints.
+
+## The first week
+
+Keep updating the spreadsheet as before. At the end of the week:
+
+1. Compare total remaining grams in both.
+2. For each difference, open the spool's history in SmartSpool. Every change is listed with its reason.
+3. Weigh the spools that disagree. The scale decides.
+4. Stop using the spreadsheet only when a week passes with no difference you cannot explain.
+
+## If SmartSpool asks whether a print is already included
+
+That means the spool was weighed, or its remaining weight set by hand, and the print being recorded might
+have happened before that. Answer **Yes** if you weighed after the print finished, **No** if you weighed
+before it started.
