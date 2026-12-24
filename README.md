@@ -29,7 +29,7 @@ of truth; run `xcodegen generate` after changing it.
 
 ```sh
 xcodegen generate && open SmartSpool.xcodeproj
-scripts/test.sh        # every automated test; takes over the keyboard and pointer for a few minutes
+scripts/test.sh        # package tests; add --gui for the screen-driven tests, which take over the Mac
 scripts/release.sh     # universal DMG in dist/
 scripts/screenshots.sh path/to/SmartSpool.app
 ```

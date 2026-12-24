@@ -13,8 +13,19 @@ final class WorkflowTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        if let app, (testRun?.failureCount ?? 0) > 0 {
+            // The app's own window and element tree only, never the rest of the desktop.
+            if app.windows.firstMatch.exists { attach(XCTAttachment(screenshot: app.windows.firstMatch.screenshot()), "window") }
+            attach(XCTAttachment(string: app.debugDescription), "elements")
+        }
         app?.terminate()
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    private func attach(_ attachment: XCTAttachment, _ name: String) {
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     private func launch() {
@@ -22,6 +33,7 @@ final class WorkflowTests: XCTestCase {
         app.launchEnvironment["SMARTSPOOL_DATA_DIR"] = folder.appendingPathComponent("data").path
         app.launchArguments = ["-ApplePersistenceIgnoreState", "YES"]
         app.launch()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10), "SmartSpool did not come to the front")
         XCTAssertTrue(app.windows.firstMatch.waitForExistence(timeout: 15))
     }
 
@@ -31,6 +43,10 @@ final class WorkflowTests: XCTestCase {
         let element = field(label)
         XCTAssertTrue(element.waitForExistence(timeout: 5), "No field “\(label)”")
         element.click()
+        // Typing before focus arrives loses characters.
+        let focused = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: element)
+        XCTAssertEqual(XCTWaiter().wait(for: [focused], timeout: 5), .completed, "No keyboard focus in “\(label)”")
         element.typeKey("a", modifierFlags: .command)
         element.typeText(text)
     }
@@ -96,6 +112,33 @@ final class WorkflowTests: XCTestCase {
         app.buttons["Undo Deduction and Reopen"].firstMatch.click()
         go("2")
         XCTAssertTrue(shows("1 kg"))
+    }
+
+    func testRecordingAfterWeighingAsksBeforeDeducting() {
+        launch()
+        addSpool(maker: "Eryone", color: "Matte Green")
+        go("2")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Matte Green'")).firstMatch.click()
+        app.buttons["Weigh…"].firstMatch.click()
+        type("1100", into: "Scale reading, spool and filament (g)")
+        app.sheets.buttons["Record Weight"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+
+        app.typeKey("n", modifierFlags: [.command, .shift])
+        type("Vase", into: "Name")
+        app.sheets.popUpButtons.firstMatch.click()
+        app.menuItems.matching(NSPredicate(format: "title CONTAINS 'Matte Green'")).firstMatch.click()
+        type("100", into: "Filament used or expected (g)")
+        app.sheets.buttons["Record and Deduct"].click()
+        XCTAssertTrue(shows("weighed or set by hand"), "It deducted without asking")
+        app.buttons["OK"].firstMatch.click()
+
+        app.sheets.popUpButtons.element(boundBy: 1).click()
+        app.menuItems["Yes: it is already included"].click()
+        app.sheets.buttons["Record and Deduct"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        go("2")
+        XCTAssertTrue(shows("900 g"), "The weighed amount must be kept")
     }
 
     func testImportMultiMaterialGcodeAndCompleteIt() throws {
