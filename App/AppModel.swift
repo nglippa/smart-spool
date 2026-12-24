@@ -1,0 +1,202 @@
+import AppKit
+import Observation
+import SmartSpoolKit
+import SwiftUI
+
+enum SidebarItem: String, CaseIterable, Identifiable {
+    case overview, library, jobs, history, printers, analytics, settings
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .overview: "Overview"
+        case .library: "Filament Library"
+        case .jobs: "Print Jobs"
+        case .history: "Print History"
+        case .printers: "Printers"
+        case .analytics: "Analytics"
+        case .settings: "Settings"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .overview: "gauge.with.dots.needle.33percent"
+        case .library: "circle.circle"
+        case .jobs: "tray.full"
+        case .history: "clock.arrow.circlepath"
+        case .printers: "printer"
+        case .analytics: "chart.bar.xaxis"
+        case .settings: "gearshape"
+        }
+    }
+}
+
+enum AppSheet: Identifiable {
+    case addSpool
+    case editSpool(Spool)
+    case duplicateSpool(Spool)
+    case weigh(Spool)
+    case adjust(Spool)
+    case recordPrint
+    case finish(PrintExecution, ExecutionState)
+    case labels([Spool])
+    case importSpreadsheet(URL)
+
+    var id: String {
+        switch self {
+        case .addSpool: "add"
+        case .editSpool(let spool): "edit-\(spool.id)"
+        case .duplicateSpool(let spool): "duplicate-\(spool.id)"
+        case .weigh(let spool): "weigh-\(spool.id)"
+        case .adjust(let spool): "adjust-\(spool.id)"
+        case .recordPrint: "record"
+        case .finish(let execution, let state): "finish-\(execution.id)-\(state.rawValue)"
+        case .labels: "labels"
+        case .importSpreadsheet(let url): "import-\(url.path)"
+        }
+    }
+}
+
+struct AppPaths {
+    let root: URL
+    var database: URL { root.appendingPathComponent("SmartSpool.sqlite") }
+    var backups: URL { root.appendingPathComponent("Backups", isDirectory: true) }
+    var inbox: URL { root.appendingPathComponent("Inbox", isDirectory: true) }
+
+    static func standard() -> AppPaths {
+        // The override exists for UI tests, which must never touch real inventory.
+        if let override = ProcessInfo.processInfo.environment["SMARTSPOOL_DATA_DIR"] {
+            return AppPaths(root: URL(fileURLWithPath: override, isDirectory: true))
+        }
+        return AppPaths(root: URL.applicationSupportDirectory.appendingPathComponent("SmartSpool", isDirectory: true))
+    }
+}
+
+@MainActor @Observable
+final class AppModel {
+    private(set) var snapshot = LibrarySnapshot()
+    private(set) var isReady = false
+    /// Set when the database cannot be opened; the app then offers no editing.
+    private(set) var fatalMessage: String?
+
+    var section: SidebarItem = .overview
+    var selectedSpoolID: UUID?
+    var selectedExecutionID: UUID?
+    var sheet: AppSheet?
+    var alert: String?
+    var notice: String?
+
+    let paths: AppPaths
+    let isDemo: Bool
+    private(set) var store: InventoryStore?
+    let printerMonitor = PrinterMonitor()
+    private var inboxWatcher: InboxWatcher?
+    private var pollTask: Task<Void, Never>?
+
+    init(arguments: [String] = ProcessInfo.processInfo.arguments) {
+        isDemo = arguments.contains("--demo")
+        paths = .standard()
+        // "--screen=library" and "--appearance=light" support repeatable screenshots. The "=" matters:
+        // AppKit treats a bare trailing word as a file to open, and then shows no window.
+        func value(after flag: String) -> String? {
+            arguments.first { $0.hasPrefix(flag + "=") }.map { String($0.dropFirst(flag.count + 1)) }
+        }
+        if let screen = value(after: "--screen").flatMap(SidebarItem.init) { section = screen }
+        if let appearance = value(after: "--appearance") {
+            NSApplication.shared.appearance = NSAppearance(named: appearance == "light" ? .aqua : .darkAqua)
+        }
+    }
+
+    func start() async {
+        guard !isReady, fatalMessage == nil else { return }
+        do {
+            let store = try InventoryStore(url: isDemo ? nil : paths.database)
+            self.store = store
+            if isDemo { try await DemoData.load(into: store) }
+            snapshot = try await store.snapshot()
+            isReady = true
+        } catch {
+            fatalMessage = error.localizedDescription
+            return
+        }
+        guard !isDemo else { return }
+        do {
+            try await store?.automaticBackup(in: paths.backups)
+        } catch {
+            alert = "Today's automatic backup failed: \(error.localizedDescription)"
+        }
+        await collectSlicerInbox()
+        inboxWatcher = InboxWatcher(directory: paths.inbox) { [weak self] in
+            Task { await self?.collectSlicerInbox() }
+        }
+        printerMonitor.load(from: paths.root.appendingPathComponent("printer-monitor.json"))
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                await self.printerMonitor.poll(self.snapshot.printers)
+                try? await Task.sleep(for: .seconds(15))
+            }
+        }
+    }
+
+    func refresh() async {
+        guard let store else { return }
+        do {
+            snapshot = try await store.snapshot()
+        } catch {
+            alert = error.localizedDescription
+        }
+    }
+
+    /// Runs a change, reloads, and reports any failure. Returns whether it succeeded.
+    @discardableResult
+    func perform(_ change: @escaping @Sendable (InventoryStore) async throws -> Void) async -> Bool {
+        guard let store else { return false }
+        do {
+            try await change(store)
+            await refresh()
+            return true
+        } catch {
+            await refresh()
+            alert = error.localizedDescription
+            return false
+        }
+    }
+
+    func run(_ change: @escaping @Sendable (InventoryStore) async throws -> Void) {
+        Task { await perform(change) }
+    }
+
+    func show(spool id: UUID) {
+        section = .library
+        selectedSpoolID = id
+    }
+
+    func show(execution id: UUID) {
+        let finished = snapshot.executions.first { $0.id == id }?.state.isFinished ?? false
+        section = finished ? .history : .jobs
+        selectedExecutionID = id
+    }
+
+    /// Finds a spool by its label code, identifier or `smartspool://` link.
+    func spool(matching text: String) -> Spool? {
+        var key = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let url = URL(string: key), url.scheme?.lowercased() == "smartspool" {
+            key = url.lastPathComponent
+        }
+        return snapshot.visibleSpools.first {
+            $0.code.caseInsensitiveCompare(key) == .orderedSame || $0.id.uuidString.caseInsensitiveCompare(key) == .orderedSame
+        }
+    }
+
+    func open(_ url: URL) {
+        if url.isFileURL {
+            openFiles([url])
+        } else if let spool = spool(matching: url.absoluteString) {
+            show(spool: spool.id)
+        } else {
+            alert = "No spool matches that link."
+        }
+    }
+}

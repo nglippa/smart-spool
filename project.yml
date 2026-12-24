@@ -1,0 +1,94 @@
+# Source of truth for SmartSpool.xcodeproj. Regenerate with: xcodegen generate
+name: SmartSpool
+options:
+  bundleIdPrefix: dev.lippalabs
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEAD_CODE_STRIPPING: YES
+packages:
+  SmartSpoolKit:
+    path: SmartSpoolKit
+targets:
+  SmartSpool:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - package: SmartSpoolKit
+      - target: smartspool-hook
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lippalabs.smartspool
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: SmartSpool
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: © 2026 Lippa Labs
+        NSLocalNetworkUsageDescription: SmartSpool reads the status of the Prusa printers you add. It never controls them.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.lippalabs.smartspool
+            CFBundleURLSchemes: [smartspool]
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: G-code
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            CFBundleTypeExtensions: [gcode, bgcode]
+  smartspool-hook:
+    type: tool
+    platform: macOS
+    sources:
+      - SmartSpoolKit/Sources/SmartSpoolHook
+    dependencies:
+      - package: SmartSpoolKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lippalabs.smartspool.hook
+        SKIP_INSTALL: YES
+  SmartSpoolUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    sources:
+      - UITests
+    dependencies:
+      - target: SmartSpool
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.lippalabs.smartspool.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        ENABLE_HARDENED_RUNTIME: NO
+schemes:
+  SmartSpool:
+    build:
+      targets:
+        SmartSpool: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+    test:
+      targets:
+        - SmartSpoolUITests
+        - package: SmartSpoolKit/SmartSpoolKitTests
