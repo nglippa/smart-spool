@@ -66,7 +66,8 @@ public enum SlicerInbox {
     /// Guards the app's weight arithmetic against a hand-edited or damaged entry.
     private static func isPlausible(_ slice: ImportedSlice) -> Bool {
         let tools = slice.metadata.tools
-        return tools.count <= 64
+        let seconds = slice.metadata.estimatedSeconds ?? 0
+        return seconds >= 0 && seconds <= 366 * 86_400 && tools.count <= 64
             && tools.allSatisfy { tool in
                 tool.tool >= 0 && tool.tool < 64
                     && (tool.grams.map { $0 >= .zero && $0 <= Grams(100_000) } ?? true)

@@ -57,6 +57,8 @@ public enum CSVExporter {
         if magnitude % 1000 != 0 {
             var fraction = String(format: "%03d", Int(magnitude % 1000))
             while fraction.hasSuffix("0") { fraction.removeLast() }
+            // "2.345" would read back as two thousand grams; a fourth digit keeps it a decimal.
+            if fraction.count == 3 { fraction += "0" }
             result += "." + fraction
         }
         return result

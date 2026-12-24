@@ -114,7 +114,7 @@ struct LedgerRow: View {
     /// Print entries are undone by reopening the print; system corrections are not reversible by hand.
     private var canReverse: Bool {
         !isReversed && entry.reversesID == nil && entry.executionID == nil
-            && [.manualAdjustment, .maintenance, .waste, .weighing].contains(entry.kind)
+            && [.manualAdjustment, .maintenance, .waste, .weighing, .stockCount].contains(entry.kind)
     }
 
     var body: some View {

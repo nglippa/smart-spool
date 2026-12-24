@@ -35,13 +35,29 @@ public actor InventoryStore {
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         }
         database = try SQLiteDatabase(path: url?.path ?? ":memory:")
-        try Self.prepare(database, url: url)
+        // Another copy setting up the same file can make SQLite report "locked" without waiting.
+        var attempt = 0
+        while true {
+            do {
+                try Self.prepare(database, url: url)
+                return
+            } catch InventoryError.database(let message) where message.contains("locked") && attempt < 100 {
+                attempt += 1
+                Thread.sleep(forTimeInterval: 0.02)
+            }
+        }
     }
 
     private static func prepare(_ database: SQLiteDatabase, url: URL?) throws {
-        let applicationID = try database.scalar("PRAGMA application_id").int ?? 0
-        let version = try database.scalar("PRAGMA user_version").int ?? 0
-        let tables = try database.scalar("SELECT count(*) FROM sqlite_master WHERE type = 'table'").int ?? 0
+        // One statement, so another copy creating the database cannot be seen half done.
+        let identity = try database.query(
+            """
+            SELECT (SELECT application_id FROM pragma_application_id), (SELECT user_version FROM pragma_user_version),
+                (SELECT count(*) FROM sqlite_master WHERE type = 'table')
+            """)
+        let applicationID = identity[0][0].int ?? 0
+        let version = identity[0][1].int ?? 0
+        let tables = identity[0][2].int ?? 0
 
         if applicationID != Schema.applicationID && (applicationID != 0 || tables != 0) {
             throw InventoryError.incompatibleDatabase("That file is not a SmartSpool database.")
@@ -63,6 +79,8 @@ public actor InventoryStore {
             }
         }
         try database.transaction {
+            // Read again under the write lock: another copy may have upgraded it meanwhile.
+            let version = try database.scalar("PRAGMA user_version").int ?? 0
             for migration in Schema.migrations.dropFirst(Int(version)) {
                 try database.execute(migration)
             }

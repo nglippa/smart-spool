@@ -291,6 +291,8 @@ struct AdjustSheet: View {
     @State private var amount = ""
     @State private var note = ""
 
+    @State private var requestID = UUID()
+
     var body: some View {
         Form {
             Section("Adjust \(spool.displayName)") {
@@ -311,6 +313,7 @@ struct AdjustSheet: View {
     }
 
     private func record() async {
+        let requestID = requestID
         guard let value = UserInput.number(amount) else { return }
         let grams = Grams(value)
         let id = spool.id
@@ -318,10 +321,13 @@ struct AdjustSheet: View {
         let action = action
         let saved = await model.perform { store in
             switch action {
-            case .maintenance: try await store.adjust(spoolID: id, kind: .maintenance, delta: -grams, note: note)
-            case .waste: try await store.adjust(spoolID: id, kind: .waste, delta: -grams, note: note)
+            case .maintenance:
+                try await store.adjust(spoolID: id, kind: .maintenance, delta: -grams, note: note, requestID: requestID)
+            case .waste:
+                try await store.adjust(spoolID: id, kind: .waste, delta: -grams, note: note, requestID: requestID)
             case .set: try await store.setRemaining(spoolID: id, to: grams, note: note)
-            case .add: try await store.adjust(spoolID: id, kind: .manualAdjustment, delta: grams, note: note)
+            case .add:
+                try await store.adjust(spoolID: id, kind: .manualAdjustment, delta: grams, note: note, requestID: requestID)
             }
         }
         if saved { dismiss() }

@@ -29,7 +29,9 @@ extension InventoryStore {
 
     /// A print entered by hand: the job, its spool and (optionally) the deduction, all or nothing.
     /// Recording the same `job` again does nothing.
-    public func recordPrint(_ job: PrintJob, spoolID: UUID?, grams: Grams, completed: Bool) throws {
+    public func recordPrint(
+        _ job: PrintJob, spoolID: UUID?, grams: Grams, completed: Bool, coveredByWeighing: Bool? = nil
+    ) throws {
         try database.transaction {
             let exists = try database.scalar("SELECT count(*) FROM jobs WHERE id = ?", [.uuid(job.id)])
             guard exists.int == 0, let execution = try addJob(job, state: .planned).execution else { return }
@@ -38,7 +40,11 @@ extension InventoryStore {
             if completed {
                 try finish(
                     execution.id, as: .completed,
-                    consumption: [Consumption(tool: 0, spoolID: spoolID, grams: grams, basis: .declared)])
+                    consumption: [
+                        Consumption(
+                            tool: 0, spoolID: spoolID, grams: grams, basis: .declared,
+                            coveredByWeighing: coveredByWeighing)
+                    ])
             }
         }
     }
@@ -130,9 +136,18 @@ extension InventoryStore {
                     throw InventoryError.invalid("Choose a spool for tool \(first.tool + 1) before completing this print.")
                 }
             }
+            let needingAnswer = try snapshot().spoolsNeedingCountAnswer(executionID: executionID)
             for use in consumption where use.grams > .zero {
                 let spool = try liveSpool(use.spoolID)
-                if use.coveredByWeighing {
+                let needsAnswer = needingAnswer.contains(use.spoolID)
+                if needsAnswer && use.coveredByWeighing == nil {
+                    throw InventoryError.invalid(
+                        "\(spool.displayName) was weighed or set by hand. Say whether that already includes this print.")
+                }
+                if use.coveredByWeighing == true {
+                    guard needsAnswer else {
+                        throw InventoryError.invalid("\(spool.displayName) has no weighing that could include this print.")
+                    }
                     // Added first, so the balance never dips; net effect on what is left is zero.
                     try post(
                         LedgerEntry(
@@ -173,7 +188,7 @@ extension InventoryStore {
                 """, [.uuid(executionID)])
             for row in open {
                 guard let id = row[0].text.flatMap(UUID.init) else { continue }
-                try reverse(entryID: id, note: "Print reopened")
+                try reverse(entryID: id, note: "Print reopened", reopening: true)
             }
             execution.state = .planned
             execution.finishedAt = nil

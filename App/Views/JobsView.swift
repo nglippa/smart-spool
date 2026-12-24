@@ -223,8 +223,12 @@ struct SpoolPicker: View {
 
     private var spools: [Spool] {
         let snapshot = model.snapshot
-        return snapshot.activeSpools
-            .filter { snapshot.remaining($0.id) > .zero || $0.id == selection }
+        let counted = snapshot.spoolsNeedingCountAnswer(executionID: nil)
+        return snapshot.visibleSpools
+            .filter { spool in
+                spool.id == selection
+                    || (!spool.isArchived && (snapshot.remaining(spool.id) > .zero || counted.contains(spool.id)))
+            }
             .sorted {
                 let first = $0.material.caseInsensitiveCompare(material ?? "") == .orderedSame
                 let second = $1.material.caseInsensitiveCompare(material ?? "") == .orderedSame

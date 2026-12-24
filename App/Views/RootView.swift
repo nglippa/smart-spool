@@ -13,6 +13,7 @@ struct RootView: View {
                 } description: {
                     Text(message + "\nNothing has been changed. Your data is in:\n" + model.paths.root.path)
                 } actions: {
+                    Button("Restore from Backup…") { model.recoverFromBackup() }.buttonStyle(.borderedProminent)
                     Button("Show in Finder") { NSWorkspace.shared.open(model.paths.root) }
                 }
             } else {

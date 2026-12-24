@@ -99,25 +99,7 @@ struct SuggestionRow: View {
     let suggestion: PrinterSuggestion
     @Environment(AppModel.self) private var model
 
-    private var open: [PrintExecution] { model.snapshot.executions.filter { !$0.state.isFinished } }
-
-    /// The one open print this report clearly refers to, or nil when it is uncertain.
-    private var match: PrintExecution? {
-        if let linked = open.first(where: {
-            $0.printerID == suggestion.printerID && $0.printerJobID == suggestion.jobID
-        }) {
-            return linked
-        }
-        guard let name = suggestion.fileName.map(PrinterMonitor.stem) else { return nil }
-        let candidates = open.filter { execution in
-            // A report can never refer to a print queued after it arrived.
-            guard execution.printerJobID == nil, execution.createdAt <= suggestion.date,
-                let job = model.snapshot.job(execution.jobID)
-            else { return false }
-            return PrinterMonitor.stem(job.name) == name || job.fileName.map(PrinterMonitor.stem) == name
-        }
-        return candidates.count == 1 ? candidates[0] : nil
-    }
+    private var match: PrintExecution? { PrintMatching.openPrint(for: suggestion, in: model.snapshot) }
 
     private var message: String {
         let printer = model.snapshot.printers.first { $0.id == suggestion.printerID }?.name ?? "Printer"
@@ -136,6 +118,14 @@ struct SuggestionRow: View {
             Text(message)
             Text(suggestion.date.formatted(date: .abbreviated, time: .shortened))
                 .font(.caption).foregroundStyle(.secondary)
+            if let recorded = PrintMatching.alreadyRecorded(for: suggestion, in: model.snapshot),
+                let finishedAt = recorded.finishedAt
+            {
+                Label(
+                    "A print of this file was already recorded at \(finishedAt.formatted(date: .abbreviated, time: .shortened)). Confirm only if it printed again.",
+                    systemImage: "exclamationmark.triangle")
+                    .font(.callout).foregroundStyle(.orange)
+            }
             HStack {
                 if let match {
                     actions(match)

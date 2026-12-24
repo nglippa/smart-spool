@@ -129,6 +129,21 @@ final class AppModel {
 
     private var starting: Task<Void, Never>?
 
+    /// Offered when the inventory will not open. The unreadable files are kept beside the new one.
+    func recoverFromBackup() {
+        guard let backup = chooseBackupToRestore() else { return }
+        Task {
+            do {
+                try await InventoryStore.recover(databaseAt: paths.database, from: backup)
+                fatalMessage = nil
+                starting = nil
+                await start()
+            } catch {
+                fatalMessage = error.localizedDescription
+            }
+        }
+    }
+
     private func open() async {
         do {
             let store = try InventoryStore(url: isDemo ? nil : paths.database)
@@ -156,6 +171,8 @@ final class AppModel {
             while !Task.isCancelled {
                 guard let self else { return }
                 await self.printerMonitor.poll(self.snapshot.printers)
+                // At most one a day; covers an app that is left open for weeks.
+                _ = try? await self.store?.automaticBackup(in: self.paths.backups)
                 try? await Task.sleep(for: .seconds(15))
             }
         }

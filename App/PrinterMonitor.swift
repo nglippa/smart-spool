@@ -2,20 +2,6 @@ import Foundation
 import Observation
 import SmartSpoolKit
 
-/// Something a printer reported that the user may want to act on. Acting is always manual.
-struct PrinterSuggestion: Identifiable, Codable, Hashable {
-    var id = UUID()
-    var printerID: UUID
-    var jobID: Int
-    var fileName: String?
-    var kind: Kind
-    var date = Date()
-
-    enum Kind: String, Codable {
-        case started, finished, stopped, failed, ambiguous
-    }
-}
-
 enum PrinterReading: Equatable {
     case checking
     case online(PrinterStatus)
@@ -57,21 +43,8 @@ final class PrinterMonitor {
 
     /// Drops reports about a print the user has now recorded.
     func resolve(_ execution: PrintExecution, job: PrintJob?) {
-        suggestions.removeAll { suggestion in
-            if suggestion.printerID == execution.printerID && suggestion.jobID == execution.printerJobID { return true }
-            guard let file = suggestion.fileName, let job else { return false }
-            let names = [job.name, job.fileName].compactMap { $0.map(Self.stem) }
-            return suggestion.date >= execution.createdAt && names.contains(Self.stem(file))
-        }
+        suggestions = PrintMatching.reports(suggestions, after: execution, job: job)
         persist()
-    }
-
-    static func stem(_ name: String) -> String {
-        var result = name.lowercased()
-        for suffix in [".bgcode", ".gcode", ".gco"] where result.hasSuffix(suffix) {
-            result.removeLast(suffix.count)
-        }
-        return result
     }
 
     func forget(_ printerID: UUID) {

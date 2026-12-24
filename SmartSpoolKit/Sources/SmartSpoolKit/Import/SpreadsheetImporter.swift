@@ -32,10 +32,22 @@ public enum SpreadsheetImporter {
             .compactMap { $0.value < header.count ? headerUnit(header[$0.value]) : nil }
         if let unit = units.first {
             mapping.weightUnit = unit
-        } else if let column = columns[.originalWeight] {
+        } else {
             // Bare values such as 1 or 0.75 are kilograms; nobody owns a 1 g spool.
-            let values = data.compactMap { column < $0.count ? Double($0[column].replacingOccurrences(of: ",", with: ".")) : nil }
-            if !values.isEmpty && values.allSatisfy({ $0 > 0 && $0 <= 5.5 }) { mapping.weightUnit = .kilograms }
+            func numbers(_ fields: [SpreadsheetField]) -> [Double] {
+                fields.compactMap { columns[$0] }.flatMap { column in
+                    data.compactMap {
+                        column < $0.count ? Double($0[column].replacingOccurrences(of: ",", with: ".")) : nil
+                    }
+                }
+            }
+            let originals = numbers([.originalWeight])
+            let others = numbers([.remainingWeight, .usedWeight])
+            if !originals.isEmpty {
+                if originals.allSatisfy({ $0 > 0 && $0 <= 5.5 }) { mapping.weightUnit = .kilograms }
+            } else if others.allSatisfy({ $0 >= 0 && $0 <= 5.5 }) && others.contains(where: { $0 != $0.rounded() }) {
+                mapping.weightUnit = .kilograms
+            }
         }
 
         for field in [SpreadsheetField.purchaseDate, .openedDate, .lastDriedDate] {
@@ -60,12 +72,20 @@ public enum SpreadsheetImporter {
             field.synonyms.enumerated().map { (rank: $0.offset, field: field, synonym: $0.element) }
         }.sorted { $0.rank < $1.rank }
         for candidate in candidates where result[candidate.field] == nil {
-            if let index = headers.indices.first(where: { !taken.contains($0) && headers[$0] == candidate.synonym }) {
+            if let index = headers.indices.first(where: {
+                !taken.contains($0) && headers[$0] == candidate.synonym && !(candidate.field.isWeight && isLength(row[$0]))
+            }) {
                 result[candidate.field] = index
                 taken.insert(index)
             }
         }
         return result
+    }
+
+    /// "Remaining (m)" is filament length, which must never be read as grams.
+    private static func isLength(_ header: String) -> Bool {
+        let words = header.lowercased().split { !$0.isLetter }.map(String.init)
+        return words.contains { ["m", "mm", "meter", "meters", "metre", "metres", "length", "ft", "feet"].contains($0) }
     }
 
     /// Lowercased, without units, currency signs or punctuation.
@@ -114,6 +134,8 @@ public enum SpreadsheetImporter {
             columnUnits[field] = headerUnit(header[column])
         }
         if Set(columnUnits.values).count < 2 { columnUnits = [:] }
+        let percentFields = Set(
+            mapping.columns.filter { $0.value >= 0 && $0.value < header.count && header[$0.value].contains("%") }.keys)
 
         let inventory = Set(existing.filter { !$0.isVoided }.map(Key.init))
         var seen: [Key: Int] = [:]
@@ -123,7 +145,8 @@ public enum SpreadsheetImporter {
         for index in sheet.rows.indices.dropFirst(max(0, mapping.headerRow + 1)) {
             let cells = sheet.rows[index]
             if cells.allSatisfy(isBlank) { continue }
-            var reader = RowReader(cells: cells, mapping: mapping, columnUnits: columnUnits)
+            var reader = RowReader(
+                cells: cells, mapping: mapping, columnUnits: columnUnits, percentFields: percentFields)
             var row = reader.row(index + 1)
             if let new = row.spools.first {
                 let key = Key(new.spool)
@@ -165,10 +188,15 @@ public enum SpreadsheetImporter {
         let cells: [String]
         let mapping: ColumnMapping
         let columnUnits: [SpreadsheetField: WeightUnit]
+        let percentFields: Set<SpreadsheetField>
         var errors: [String] = []
         var warnings: [String] = []
 
-        init(cells: [String], mapping: ColumnMapping, columnUnits: [SpreadsheetField: WeightUnit]) {
+        init(
+            cells: [String], mapping: ColumnMapping, columnUnits: [SpreadsheetField: WeightUnit],
+            percentFields: Set<SpreadsheetField>
+        ) {
+            self.percentFields = percentFields
             self.cells = cells
             self.mapping = mapping
             self.columnUnits = columnUnits
@@ -202,7 +230,12 @@ public enum SpreadsheetImporter {
             let value = text(field)
             if value.isEmpty || ["-", "–", "—", "n/a", "na", "?"].contains(value.lowercased()) { return nil }
             let unit = columnUnits[field] ?? mapping.weightUnit
-            guard let parsed = ValueParsing.weight(value, unit: unit) else {
+            // A "Remaining (%)" column holds bare numbers that are still percentages.
+            var written = value
+            if percentFields.contains(field) && !written.hasSuffix("%") {
+                written += "%"
+            }
+            guard let parsed = ValueParsing.weight(written, unit: unit) else {
                 errors.append("\(field.title) “\(value)” is not a weight.")
                 return nil
             }
@@ -216,6 +249,9 @@ public enum SpreadsheetImporter {
                 grams = original.value * fraction
             case .grams(let amount, let used):
                 grams = amount
+                if field == .remainingWeight && used == .grams && amount > 0 && amount < 6 {
+                    warnings.append("\(field.title) “\(value)” is only a few grams. Check the weight unit.")
+                }
                 if used == .grams && ValueParsing.isDotGrouped(value) {
                     warnings.append("\(field.title) “\(value)” was read as \(Grams(amount).formatted).")
                 }

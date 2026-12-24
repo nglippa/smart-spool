@@ -18,7 +18,7 @@ import Testing
         try await store.weigh(spoolID: spool.id, gross: Grams(1100))  // 900 g really there
         try await store.reopen(execution.id)
         var snapshot = try await store.snapshot()
-        #expect(snapshot.spoolsWeighedSince(executionID: execution.id).afterDeduction == [spool.id])
+        #expect(snapshot.spoolsNeedingCountAnswer(executionID: execution.id) == [spool.id])
 
         try await store.finish(
             execution.id, as: .completed,

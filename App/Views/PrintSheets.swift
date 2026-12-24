@@ -30,8 +30,14 @@ struct FinishSheet: View {
         }
     }
 
-    private var weighed: (afterDeduction: Set<UUID>, afterCreation: Set<UUID>) {
-        model.snapshot.spoolsWeighedSince(executionID: execution.id)
+    private var needingAnswer: Set<UUID> {
+        model.snapshot.spoolsNeedingCountAnswer(executionID: execution.id)
+    }
+
+    private var isUnanswered: Bool {
+        lines.contains { line in
+            line.spoolID.map(needingAnswer.contains) == true && line.covered == nil
+        }
     }
 
     var body: some View {
@@ -53,14 +59,8 @@ struct FinishSheet: View {
                         LabeledContent("Slicer estimate", value: estimate.formatted)
                     }
                     Toggle("I measured this amount with a scale", isOn: $line.measured)
-                    if let spoolID = line.spoolID, weighed.afterCreation.contains(spoolID)
-                        || weighed.afterDeduction.contains(spoolID)
-                    {
-                        Toggle(
-                            "I weighed this spool after the print, so don't deduct it again",
-                            isOn: Binding(
-                                get: { line.covered ?? weighed.afterDeduction.contains(spoolID) },
-                                set: { line.covered = $0 }))
+                    if let spoolID = line.spoolID, needingAnswer.contains(spoolID) {
+                        CountQuestion(answer: $line.covered)
                     }
                 }
             }
@@ -72,7 +72,7 @@ struct FinishSheet: View {
             }
         }
         .formStyle(.grouped)
-        .sheetButtons(confirm: "Record and Deduct", cancel: { dismiss() }, action: record)
+        .sheetButtons(confirm: "Record and Deduct", isDisabled: isUnanswered, cancel: { dismiss() }, action: record)
         .frame(width: 500, height: 520)
         .onAppear(perform: load)
     }
@@ -107,12 +107,10 @@ struct FinishSheet: View {
                 return
             }
             let basis: Basis = line.measured ? .measured : grams == line.estimate ? .estimated : .declared
-            let weighed = weighed
-            let canBeCovered = weighed.afterCreation.contains(spoolID) || weighed.afterDeduction.contains(spoolID)
             consumption.append(
                 Consumption(
                     tool: line.id, spoolID: spoolID, grams: grams, basis: basis,
-                    coveredByWeighing: canBeCovered && (line.covered ?? weighed.afterDeduction.contains(spoolID))))
+                    coveredByWeighing: needingAnswer.contains(spoolID) ? line.covered : nil))
         }
         let id = execution.id
         let outcome = outcome
@@ -135,11 +133,22 @@ struct RecordPrintSheet: View {
     @State private var minutes = ""
     @State private var completed = true
 
+    @State private var covered: Bool?
+    /// Fixed for this sheet, so submitting twice records one print.
+    @State private var jobID = UUID()
+
+    private var asksAboutCount: Bool {
+        completed && spoolID.map(model.snapshot.spoolsNeedingCountAnswer(executionID: nil).contains) == true
+    }
+
     var body: some View {
         Form {
             Section("Record a print") {
                 TextField("Name", text: $name, prompt: Text("Bracket, gift box…")).accessibilityLabel("Name")
                 SpoolPicker(title: "Spool", material: nil, selection: $spoolID)
+                if asksAboutCount {
+                    CountQuestion(answer: $covered)
+                }
                 TextField("Filament used or expected (g)", text: $grams).accessibilityLabel("Filament used or expected (g)")
                 TextField("Print time in minutes (optional)", text: $minutes).accessibilityLabel("Print time in minutes (optional)")
                 Toggle("Already finished successfully: deduct now", isOn: $completed)
@@ -162,15 +171,34 @@ struct RecordPrintSheet: View {
         let amount = Grams(value)
         let spool = model.snapshot.spool(spoolID)
         let seconds = UserInput.number(minutes).map { Int(max(0, min($0, 1_000_000)) * 60) }
-        let job = PrintJob(
+        var job = PrintJob(
             name: name.trimmingCharacters(in: .whitespaces),
             metadata: SliceMetadata(
                 estimatedSeconds: seconds,
                 tools: [ToolUsage(tool: 0, grams: amount, material: spool?.material, colorHex: spool?.colorHex)]))
+        job.id = jobID
+        let entered = job
         let completed = completed
         let spoolID = spoolID
-        if await model.perform({ try await $0.recordPrint(job, spoolID: spoolID, grams: amount, completed: completed) }) {
+        let covered = asksAboutCount ? covered : nil
+        if await model.perform({
+            try await $0.recordPrint(
+                entered, spoolID: spoolID, grams: amount, completed: completed, coveredByWeighing: covered)
+        }) {
             dismiss()
+        }
+    }
+}
+
+/// Asked when a spool's count might already include the print. Deliberately has no default.
+struct CountQuestion: View {
+    @Binding var answer: Bool?
+
+    var body: some View {
+        Picker("Was this spool last weighed or set after this print?", selection: $answer) {
+            Text("Choose…").tag(Bool?.none)
+            Text("No: deduct the filament").tag(Bool?.some(false))
+            Text("Yes: it is already included").tag(Bool?.some(true))
         }
     }
 }

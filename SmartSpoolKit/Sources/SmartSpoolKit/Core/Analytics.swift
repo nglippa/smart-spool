@@ -109,23 +109,26 @@ extension LibrarySnapshot {
         }
     }
 
-    /// Spools whose scale reading is newer than what this print deducted from them (or, if it never
-    /// deducted anything, newer than the job), so the reading may already include the print.
-    public func spoolsWeighedSince(executionID: UUID) -> (afterDeduction: Set<UUID>, afterCreation: Set<UUID>) {
+    /// Spools whose count might already include a print that is about to be recorded: the last thing
+    /// that happened to them was a count, or they were counted since this print was added (or since
+    /// it was last deducted). Pass `nil` for a print being entered by hand.
+    public func spoolsNeedingCountAnswer(executionID: UUID?) -> Set<UUID> {
         let reversed = reversedEntryIDs
-        var deducted: Set<UUID> = []
-        var afterDeduction: Set<UUID> = []
-        var afterCreation: Set<UUID> = []
         let created = executions.first { $0.id == executionID }?.createdAt ?? .distantFuture
+        var lastIsCount: [UUID: Bool] = [:]
+        var deducted: Set<UUID> = []
+        var needing: Set<UUID> = []
         for entry in ledger {
-            if entry.executionID == executionID && entry.kind.isConsumption {
+            if let executionID, entry.executionID == executionID, entry.kind.isConsumption {
                 deducted.insert(entry.spoolID)
-            } else if entry.kind == .weighing && !reversed.contains(entry.id) {
-                if deducted.contains(entry.spoolID) { afterDeduction.insert(entry.spoolID) }
-                if entry.date >= created { afterCreation.insert(entry.spoolID) }
+            }
+            guard entry.kind != .correction, !reversed.contains(entry.id) else { continue }
+            lastIsCount[entry.spoolID] = entry.kind.isCount
+            if entry.kind.isCount && (deducted.contains(entry.spoolID) || entry.date >= created) {
+                needing.insert(entry.spoolID)
             }
         }
-        return (afterDeduction, afterCreation)
+        return needing.union(lastIsCount.filter(\.value).keys)
     }
 
     public func cost(of entries: [LedgerEntry]) -> Money {

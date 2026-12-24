@@ -68,6 +68,8 @@ enum XLSXReader {
 
         var sheets: [Sheet] = []
         var cellCount = 0
+        var rowCount = 0
+        guard declared.count <= 50 else { throw ImportError("“\(name)” has too many sheets to import.") }
         for (index, sheet) in declared.enumerated() {
             let path = targets[sheet.relation] ?? "xl/worksheets/sheet\(index + 1).xml"
             var cells: [Int: [Int: String]] = [:]
@@ -150,6 +152,8 @@ enum XLSXReader {
 
             var rows: [[String]] = []
             if let last = cells.keys.max() {
+                rowCount += last + 1
+                if rowCount > 200_000 { throw ImportError("“\(name)” has too many rows or columns to import.") }
                 rows = (0...last).map { number in
                     guard let columns = cells[number], let width = columns.keys.max() else { return [] }
                     return (0...width).map { columns[$0] ?? "" }

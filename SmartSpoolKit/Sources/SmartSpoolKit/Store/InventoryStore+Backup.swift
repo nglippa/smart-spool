@@ -54,9 +54,35 @@ extension InventoryStore {
         try await candidate.backup(to: staged)
 
         let stamp = Self.timestamp(Date())
-        try backup(
-            to: safetyDirectory.appendingPathComponent("SmartSpool-before-restore-\(stamp).\(Self.backupExtension)"))
+        var safety = safetyDirectory.appendingPathComponent("SmartSpool-before-restore-\(stamp).\(Self.backupExtension)")
+        if manager.fileExists(atPath: safety.path) {
+            safety = safetyDirectory.appendingPathComponent(
+                "SmartSpool-before-restore-\(stamp)-\(UUID().uuidString.prefix(4)).\(Self.backupExtension)")
+        }
+        try backup(to: safety)
         try database.copyContents(from: SQLiteDatabase(path: staged.path))
+    }
+
+    /// For a database that will not open: checks the backup, sets the damaged files aside (never
+    /// deletes them) and puts the backup in their place.
+    public static func recover(databaseAt url: URL, from backup: URL) async throws {
+        let manager = FileManager.default
+        let working = manager.temporaryDirectory.appendingPathComponent("recover-\(UUID().uuidString)")
+        try manager.createDirectory(at: working, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: working) }
+        let staged = working.appendingPathComponent("staged.sqlite")
+        do {
+            let fresh = try InventoryStore(url: working.appendingPathComponent("fresh.sqlite"))
+            try await fresh.restore(from: backup, safetyDirectory: working)
+            try await fresh.backup(to: staged)
+        }
+        let suffix = "damaged-\(timestamp(Date()))-\(UUID().uuidString.prefix(4))"
+        for name in ["", "-wal", "-shm"] {
+            let file = URL(fileURLWithPath: url.path + name)
+            guard manager.fileExists(atPath: file.path) else { continue }
+            try manager.moveItem(at: file, to: URL(fileURLWithPath: url.path + "." + suffix + name))
+        }
+        try manager.copyItem(at: staged, to: url)
     }
 
     /// Creates at most one automatic backup per day and keeps the newest `keep`.

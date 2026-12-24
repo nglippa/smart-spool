@@ -96,7 +96,7 @@ extension InventoryStore {
     /// Adds or removes filament outside of a print job.
     public func adjust(
         spoolID: UUID, kind: LedgerKind, delta: Grams, basis: Basis = .declared, note: String = "",
-        date: Date = Date()
+        date: Date = Date(), requestID: UUID = UUID()
     ) throws {
         guard [.manualAdjustment, .maintenance, .waste, .correction].contains(kind) else {
             throw InventoryError.invalid("That entry type cannot be added by hand.")
@@ -106,11 +106,15 @@ extension InventoryStore {
             throw InventoryError.invalid("Purging and waste can only remove filament.")
         }
         try database.transaction {
+            // The same request arriving twice (a double click) is recorded once.
+            let key = "adjust:\(requestID)"
+            guard try database.scalar("SELECT count(*) FROM ledger WHERE idempotency_key = ?", [.text(key)]).int == 0
+            else { return }
             let spool = try liveSpool(spoolID)
             try requireAvailable(-delta, in: spool)
             try post(
                 LedgerEntry(spoolID: spoolID, kind: kind, delta: delta, basis: basis, date: date, note: note),
-                key: "adjust:\(UUID())")
+                key: key)
         }
     }
 
@@ -120,9 +124,8 @@ extension InventoryStore {
         try database.transaction {
             _ = try liveSpool(spoolID)
             let delta = target - (try balance(spoolID))
-            guard delta != .zero else { return }
             try post(
-                LedgerEntry(spoolID: spoolID, kind: .manualAdjustment, delta: delta, basis: .declared, note: note),
+                LedgerEntry(spoolID: spoolID, kind: .stockCount, delta: delta, basis: .declared, note: note),
                 key: "adjust:\(UUID())")
         }
     }
@@ -154,6 +157,10 @@ extension InventoryStore {
     /// If the spool was weighed after the original entry, that measurement already reflects what is
     /// physically there, so a second entry keeps the remaining weight where the scale put it.
     public func reverse(entryID: UUID, note: String = "") throws {
+        try reverse(entryID: entryID, note: note, reopening: false)
+    }
+
+    func reverse(entryID: UUID, note: String, reopening: Bool) throws {
         try database.transaction {
             let rows = try database.query("SELECT seq, data FROM ledger WHERE id = ?", [.uuid(entryID)])
             guard let row = rows.first, let sequence = row[0].int else {
@@ -166,14 +173,32 @@ extension InventoryStore {
             guard entry.reversesID == nil else { throw InventoryError.invalid("A reversal cannot itself be reversed.") }
             let reversed = try database.scalar("SELECT count(*) FROM ledger WHERE reverses_id = ?", [.uuid(entryID)])
             guard reversed.int == 0 else { throw InventoryError.alreadyReversed }
-            let spool = try liveSpool(entry.spoolID)
+            // A print's deductions are undone together, by reopening it, so its state stays truthful.
+            guard reopening || entry.executionID == nil else {
+                throw InventoryError.invalid("Undo this from Print History, which reopens the print.")
+            }
+            let spool = try storedSpool(entry.spoolID)
+            if entry.kind.isCount {
+                // Anything recorded since that still stands was worked out from this count.
+                let dependent = try database.scalar(
+                    """
+                    SELECT count(*) FROM ledger e WHERE e.spool_id = ? AND e.seq > ? AND e.reverses_id IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM ledger r WHERE r.reverses_id = e.id)
+                    """, [.uuid(entry.spoolID), .int(sequence)])
+                guard dependent.int == 0 else {
+                    throw InventoryError.invalid(
+                        "Later records depend on this count, so it cannot be undone. Weigh the spool or set the remaining weight again.")
+                }
+            }
 
+            // Removing a spool is itself a count: zero.
             let weighedSince = try database.scalar(
                 """
-                SELECT count(*) FROM ledger w WHERE w.spool_id = ? AND w.kind = 'weighing' AND w.seq > ?
+                SELECT count(*) FROM ledger w WHERE w.spool_id = ? AND w.kind IN ('weighing', 'stockCount') AND w.seq > ?
                 AND NOT EXISTS (SELECT 1 FROM ledger r WHERE r.reverses_id = w.id)
                 """, [.uuid(entry.spoolID), .int(sequence)]
             ).int != 0
+            let superseded = weighedSince || spool.isVoided
 
             var postings: [(LedgerEntry, String)] = [
                 (
@@ -184,12 +209,12 @@ extension InventoryStore {
                     "reverse:\(entry.id)"
                 )
             ]
-            if weighedSince {
+            if superseded {
                 postings.append(
                     (
                         LedgerEntry(
                             spoolID: entry.spoolID, kind: .correction, delta: entry.delta, basis: .measured,
-                            note: "Kept the weighed amount"),
+                            note: spool.isVoided ? "Spool already removed" : "Kept the weighed amount"),
                         "keep-weighed:\(entry.id)"
                     ))
             } else {

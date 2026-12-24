@@ -90,11 +90,15 @@ public struct Spool: Identifiable, Hashable, Codable, Sendable {
 }
 
 public enum LedgerKind: String, Codable, Sendable, CaseIterable {
-    case initial, printCompleted, printFailed, manualAdjustment, weighing, maintenance, waste, correction
+    case initial, printCompleted, printFailed, manualAdjustment, weighing, maintenance, waste, correction, stockCount
+
+    /// A statement of what is physically on the spool, which therefore outranks older history.
+    public var isCount: Bool { self == .weighing || self == .stockCount }
 
     public var title: String {
         switch self {
         case .initial: "Initial inventory"
+        case .stockCount: "Remaining set by hand"
         case .printCompleted: "Completed print"
         case .printFailed: "Failed or canceled print"
         case .manualAdjustment: "Manual adjustment"
@@ -109,7 +113,7 @@ public enum LedgerKind: String, Codable, Sendable, CaseIterable {
     public var isConsumption: Bool {
         switch self {
         case .printCompleted, .printFailed, .maintenance, .waste: true
-        case .initial, .manualAdjustment, .weighing, .correction: false
+        case .initial, .manualAdjustment, .weighing, .correction, .stockCount: false
         }
     }
 }
@@ -332,9 +336,10 @@ public struct Consumption: Hashable, Sendable {
     public var spoolID: UUID
     public var grams: Grams
     public var basis: Basis
-    /// The spool was weighed after this print, so record the use without changing what is left.
-    public var coveredByWeighing: Bool
-    public init(tool: Int, spoolID: UUID, grams: Grams, basis: Basis, coveredByWeighing: Bool = false) {
+    /// Whether the spool was counted (weighed or set by hand) after this print, so the count already
+    /// includes it. `nil` means nobody has said; the store refuses to guess when it matters.
+    public var coveredByWeighing: Bool?
+    public init(tool: Int, spoolID: UUID, grams: Grams, basis: Basis, coveredByWeighing: Bool? = nil) {
         self.tool = tool
         self.spoolID = spoolID
         self.grams = grams
