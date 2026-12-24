@@ -138,21 +138,29 @@ extension InventoryStore {
             }
             let needingAnswer = try snapshot().spoolsNeedingCountAnswer(executionID: executionID)
             for use in consumption where use.grams > .zero {
-                let spool = try liveSpool(use.spoolID)
+                var spool = try storedSpool(use.spoolID)
+                var isRemovedSinceRecording = false
+                if spool.isVoided {
+                    let earlier = try database.scalar(
+                        "SELECT count(*) FROM ledger WHERE execution_id = ? AND spool_id = ?",
+                        [.uuid(executionID), .uuid(use.spoolID)])
+                    isRemovedSinceRecording = earlier.int != 0
+                    if !isRemovedSinceRecording { spool = try liveSpool(use.spoolID) }
+                }
                 let needsAnswer = needingAnswer.contains(use.spoolID)
-                if needsAnswer && use.coveredByWeighing == nil {
+                if needsAnswer && use.coveredByWeighing == nil && !isRemovedSinceRecording {
                     throw InventoryError.invalid(
                         "\(spool.displayName) was weighed or set by hand. Say whether that already includes this print.")
                 }
-                if use.coveredByWeighing == true {
-                    guard needsAnswer else {
+                if use.coveredByWeighing == true || isRemovedSinceRecording {
+                    guard needsAnswer || isRemovedSinceRecording else {
                         throw InventoryError.invalid("\(spool.displayName) has no weighing that could include this print.")
                     }
                     // Added first, so the balance never dips; net effect on what is left is zero.
                     try post(
                         LedgerEntry(
                             spoolID: use.spoolID, kind: .correction, delta: use.grams, basis: .measured, date: date,
-                            note: "Already included in the weighing", executionID: executionID, tool: use.tool),
+                            note: LedgerKind.coveredNote, executionID: executionID, tool: use.tool),
                         key: "covered:\(executionID):\(execution.revision):\(use.tool)")
                 } else {
                     try requireAvailable(use.grams, in: spool)

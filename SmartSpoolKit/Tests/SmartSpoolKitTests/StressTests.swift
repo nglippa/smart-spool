@@ -28,6 +28,8 @@ private struct Model {
         /// Something older was corrected after this count, so the count can no longer be taken back.
         var locked = false
         var isOffset = false
+        /// A print that actually took filament, which answers any earlier count.
+        var tookFilament = false
         var order = 0
     }
     struct Print {
@@ -88,7 +90,7 @@ private struct Model {
     func needsCountAnswer(_ spool: UUID, for print: Print) -> Bool {
         // Offsets and removals are bookkeeping, not events a person would call "the last thing".
         let events = changes.filter { $0.spool == spool && !$0.undone && !$0.isOffset }
-        if events.last?.isWeighing == true { return true }
+        if events.last(where: { $0.isWeighing || $0.tookFilament })?.isWeighing == true { return true }
         return events.contains { event in
             event.isWeighing
                 && (event.sequence >= print.addedAt
@@ -271,6 +273,14 @@ private let noop = Outcome(name: "noop", succeeded: true)
                 for use in consumption {
                     let grams = use.grams.milligrams
                     let covered = use.coveredByWeighing == true
+                    // Recording again on a spool removed meanwhile keeps the use and takes nothing.
+                    if trial.removed.contains(use.spoolID)
+                        && print.changes.contains(where: { model.changes[$0].spool == use.spoolID })
+                    {
+                        trial.prints[index].changes.append(trial.record(use.spoolID, grams, offset: true))
+                        trial.prints[index].changes.append(trial.record(use.spoolID, -grams, consumption: true))
+                        continue
+                    }
                     if trial.removed.contains(use.spoolID)
                         || (asked.contains(use.spoolID) && use.coveredByWeighing == nil)
                         || (covered && !asked.contains(use.spoolID))
@@ -283,6 +293,7 @@ private let noop = Outcome(name: "noop", succeeded: true)
                         trial.prints[index].changes.append(trial.record(use.spoolID, grams, offset: true))
                     }
                     trial.prints[index].changes.append(trial.record(use.spoolID, -grams, consumption: true))
+                    trial.changes[trial.changes.count - 1].tookFilament = !covered
                 }
                 trial.prints[index].state = state
             }

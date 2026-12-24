@@ -50,6 +50,7 @@ public enum PrintMatching {
     public static func openPrint(for report: PrinterSuggestion, in snapshot: LibrarySnapshot) -> PrintExecution? {
         let open = snapshot.executions.filter { !$0.state.isFinished }
         if let linked = open.first(where: { isLinked($0, to: report) }) { return linked }
+        if snapshot.executions.contains(where: { isLinked($0, to: report) }) { return nil }
         guard let name = report.fileName.map(stem) else { return nil }
         let candidates = open.filter {
             // A report can never refer to a print queued after it arrived.

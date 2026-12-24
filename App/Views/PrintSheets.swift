@@ -54,6 +54,7 @@ struct FinishSheet: View {
             ForEach($lines) { $line in
                 Section("Tool \(line.id + 1)") {
                     SpoolPicker(title: "Spool", material: line.material, selection: $line.spoolID)
+                        .onChange(of: line.spoolID) { line.covered = nil }
                     TextField("Filament used (g)", text: $line.grams).accessibilityLabel("Filament used (g)")
                     if let estimate = line.estimate {
                         LabeledContent("Slicer estimate", value: estimate.formatted)
@@ -146,6 +147,7 @@ struct RecordPrintSheet: View {
             Section("Record a print") {
                 TextField("Name", text: $name, prompt: Text("Bracket, gift box…")).accessibilityLabel("Name")
                 SpoolPicker(title: "Spool", material: nil, selection: $spoolID)
+                    .onChange(of: spoolID) { covered = nil }
                 if asksAboutCount {
                     CountQuestion(answer: $covered)
                 }

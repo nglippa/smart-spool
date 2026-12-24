@@ -132,6 +132,13 @@ final class AppModel {
     /// Offered when the inventory will not open. The unreadable files are kept beside the new one.
     func recoverFromBackup() {
         guard let backup = chooseBackupToRestore() else { return }
+        let confirm = NSAlert()
+        confirm.messageText = "Replace the inventory with this backup?"
+        confirm.informativeText =
+            "Anything recorded after “\(backup.lastPathComponent)” was made will not be in it. The current files are kept beside it."
+        confirm.addButton(withTitle: "Cancel")
+        confirm.addButton(withTitle: "Replace with Backup")
+        guard confirm.runModal() == .alertSecondButtonReturn else { return }
         Task {
             do {
                 try await InventoryStore.recover(databaseAt: paths.database, from: backup)

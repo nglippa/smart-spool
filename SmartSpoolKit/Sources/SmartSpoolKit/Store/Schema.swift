@@ -38,5 +38,7 @@ enum Schema {
         """
         CREATE TABLE import_batches(id TEXT PRIMARY KEY, data BLOB NOT NULL);
         """,
+        // 3: no table change. Marks that the ledger may hold kinds older versions cannot read.
+        "SELECT 1",
     ]
 }

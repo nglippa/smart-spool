@@ -235,6 +235,9 @@ public enum SpreadsheetImporter {
             if percentFields.contains(field) && !written.hasSuffix("%") {
                 written += "%"
             }
+            if percentFields.contains(field), let number = Double(value), number > 0, number <= 1 {
+                warnings.append("\(field.title) “\(value)” is read as \(value)%, not a fraction. Check it.")
+            }
             guard let parsed = ValueParsing.weight(written, unit: unit) else {
                 errors.append("\(field.title) “\(value)” is not a weight.")
                 return nil

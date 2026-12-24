@@ -118,12 +118,22 @@ extension LibrarySnapshot {
         var lastIsCount: [UUID: Bool] = [:]
         var deducted: Set<UUID> = []
         var needing: Set<UUID> = []
+        // Deductions that changed nothing because a count already included them.
+        let covered = Set(
+            ledger.filter { $0.note == LedgerKind.coveredNote && !reversed.contains($0.id) }
+                .compactMap { entry in entry.executionID.map { "\($0) \(entry.tool ?? 0) \(entry.spoolID)" } })
         for entry in ledger {
             if let executionID, entry.executionID == executionID, entry.kind.isConsumption {
                 deducted.insert(entry.spoolID)
             }
             guard entry.kind != .correction, !reversed.contains(entry.id) else { continue }
-            lastIsCount[entry.spoolID] = entry.kind.isCount
+            // A purge or adjustment after weighing says nothing about an earlier print, so only a
+            // later print that took filament settles it.
+            if entry.kind.isCount {
+                lastIsCount[entry.spoolID] = true
+            } else if let id = entry.executionID, !covered.contains("\(id) \(entry.tool ?? 0) \(entry.spoolID)") {
+                lastIsCount[entry.spoolID] = false
+            }
             if entry.kind.isCount && (deducted.contains(entry.spoolID) || entry.date >= created) {
                 needing.insert(entry.spoolID)
             }

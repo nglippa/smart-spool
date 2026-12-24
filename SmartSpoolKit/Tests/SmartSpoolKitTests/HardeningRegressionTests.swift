@@ -119,6 +119,43 @@ import Testing
         #expect(try await store.balance(second.id) == Grams(1000))
     }
 
+    private func use(_ spool: Spool, covered: Bool? = nil) -> [Consumption] {
+        [Consumption(tool: 0, spoolID: spool.id, grams: Grams(100), basis: .estimated, coveredByWeighing: covered)]
+    }
+
+    /// Weighed once after two prints: recording the first must not stop the question for the second.
+    @Test func theQuestionSurvivesAnotherCoveredPrintAndByHandEntries() async throws {
+        let store = try makeStore()
+        let spool = try await store.addSpool(NewSpool(pla()))
+        let first = try #require(try await store.addJob(job([100])).execution)
+        var other = job([100])
+        other.fileHash = "second"
+        let second = try #require(try await store.addJob(other).execution)
+        try await store.weigh(spoolID: spool.id, gross: gross(800))
+        try await store.finish(first.id, as: .completed, consumption: use(spool, covered: true))
+        try await store.adjust(spoolID: spool.id, kind: .waste, delta: Grams(-10))
+        await #expect(throws: InventoryError.self) {
+            try await store.finish(second.id, as: .completed, consumption: use(spool))
+        }
+        var third = job([100])
+        third.fileHash = "third"
+        let later = try #require(try await store.addJob(third).execution)
+        await #expect(throws: InventoryError.self) {
+            try await store.finish(later.id, as: .completed, consumption: use(spool))
+        }
+        #expect(try await store.balance(spool.id) == Grams(790))
+    }
+
+    @Test func recordingAgainOnARemovedSpoolKeepsTheUse() async throws {
+        let store = try makeStore()
+        let (spool, execution, consumption) = try await printed(store)
+        try await store.voidSpool(spool.id)
+        try await store.reopen(execution.id)
+        try await store.finish(execution.id, as: .failed, consumption: consumption)
+        #expect(try await store.balance(spool.id) == .zero)
+        #expect(try await store.snapshot().used(byExecution: execution.id) == Grams(100))
+    }
+
     @Test func printEntriesAreUndoneOnlyByReopening() async throws {
         let store = try makeStore()
         _ = try await printed(store)
@@ -181,6 +218,15 @@ import Testing
         ]
         let left = PrintMatching.reports(reports, after: snapshot.executions[0], job: snapshot.jobs.first)
         #expect(left == Array(reports.prefix(2)))
+    }
+
+    @Test func aReportAboutARecordedJobOffersNothingElse() async throws {
+        let (store, executions, spool) = try await library(["benchy", "benchy"])
+        try await store.setState(.printing, of: executions[0].id, printerID: printer, printerJobID: 7)
+        try await store.finish(
+            executions[0].id, as: .completed,
+            consumption: [Consumption(tool: 0, spoolID: spool.id, grams: Grams(10), basis: .estimated)])
+        #expect(PrintMatching.openPrint(for: report("benchy.gcode", id: 7), in: try await store.snapshot()) == nil)
     }
 
     @Test func twoPossiblePrintsStayUnmatched() async throws {
@@ -280,6 +326,28 @@ import Testing
         #expect(try await InventoryStore(url: url).snapshot().spools.count == 1)
         let kept = try FileManager.default.contentsOfDirectory(atPath: directory.path)
         #expect(kept.contains { $0.contains(".damaged-") })
+    }
+
+    @Test func recoveryNeverReplacesANewerVersionsData() async throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("SmartSpool.sqlite")
+        let backup = directory.appendingPathComponent("old.smartspool")
+        do {
+            let store = try InventoryStore(url: url)
+            try await store.backup(to: backup)
+        }
+        try SQLiteDatabase(path: url.path).execute("PRAGMA user_version = 99")
+        await #expect(throws: InventoryError.self) { try await InventoryStore.recover(databaseAt: url, from: backup) }
+        #expect(try SQLiteDatabase(path: url.path).scalar("PRAGMA user_version").int == 99)
+    }
+
+    @Test func spreadsheetNumberCellsAreNeverReadAsThousands() {
+        #expect(XLSXReader.number("2.345", kind: .plain, epoch1904: false) == "2.3450")
+    }
+
+    @Test func aBareFractionInAPercentColumnIsQueried() {
+        #expect(preview(["Brand", "Remaining %"], ["X", "0.75"])?.warnings.contains { $0.contains("fraction") } == true)
     }
 
     @Test func n14_manyCopiesCanCreateTheDatabaseAtOnce() async throws {

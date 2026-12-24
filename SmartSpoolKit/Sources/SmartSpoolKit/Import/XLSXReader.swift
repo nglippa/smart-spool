@@ -167,7 +167,7 @@ enum XLSXReader {
 
     static let uncalculated = "#UNCALCULATED"
 
-    private enum NumberKind {
+    enum NumberKind {
         case plain, date, percent
 
         init(id: Int, code: String?) {
@@ -210,11 +210,15 @@ enum XLSXReader {
         }
     }
 
-    private static func number(_ raw: String, kind: NumberKind, epoch1904: Bool) -> String {
+    static func number(_ raw: String, kind: NumberKind, epoch1904: Bool) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let value = Double(trimmed), value.isFinite else { return trimmed }
         switch kind {
-        case .plain: return String(format: "%.15g", value)
+        case .plain:
+            let text = String(format: "%.15g", value)
+            // A number cell is never "two thousand": keep 2.345 from reading as a grouped 2345.
+            let parts = text.split(separator: ".", omittingEmptySubsequences: false)
+            return parts.count == 2 && parts[1].count == 3 ? text + "0" : text
         case .percent: return String(format: "%.15g", value * 100) + "%"
         case .date:
             guard value >= 1, value < 2_958_466 else { return String(format: "%.15g", value) }

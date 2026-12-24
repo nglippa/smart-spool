@@ -92,6 +92,8 @@ public struct Spool: Identifiable, Hashable, Codable, Sendable {
 public enum LedgerKind: String, Codable, Sendable, CaseIterable {
     case initial, printCompleted, printFailed, manualAdjustment, weighing, maintenance, waste, correction, stockCount
 
+    static var coveredNote: String { "Already included in the weighing" }
+
     /// A statement of what is physically on the spool, which therefore outranks older history.
     public var isCount: Bool { self == .weighing || self == .stockCount }
 

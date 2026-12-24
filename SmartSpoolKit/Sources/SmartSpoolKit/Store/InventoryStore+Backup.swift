@@ -67,6 +67,14 @@ extension InventoryStore {
     /// deletes them) and puts the backup in their place.
     public static func recover(databaseAt url: URL, from backup: URL) async throws {
         let manager = FileManager.default
+        // A newer SmartSpool's data is not damaged; replacing it with an old backup would lose work.
+        if let existing = try? SQLiteDatabase(path: url.path),
+            (try? existing.scalar("PRAGMA application_id").int) == Schema.applicationID,
+            let version = try? existing.scalar("PRAGMA user_version").int, version > Schema.migrations.count
+        {
+            throw InventoryError.incompatibleDatabase(
+                "This inventory was saved by a newer SmartSpool. Update the app instead of restoring a backup.")
+        }
         let working = manager.temporaryDirectory.appendingPathComponent("recover-\(UUID().uuidString)")
         try manager.createDirectory(at: working, withIntermediateDirectories: true)
         defer { try? manager.removeItem(at: working) }
@@ -76,13 +84,21 @@ extension InventoryStore {
             try await fresh.restore(from: backup, safetyDirectory: working)
             try await fresh.backup(to: staged)
         }
+        // Everything that can fail for lack of space happens before the originals are touched.
+        let incoming = URL(fileURLWithPath: url.path + ".incoming")
+        try? manager.removeItem(at: incoming)
+        try manager.copyItem(at: staged, to: incoming)
         let suffix = "damaged-\(timestamp(Date()))-\(UUID().uuidString.prefix(4))"
         for name in ["", "-wal", "-shm"] {
             let file = URL(fileURLWithPath: url.path + name)
             guard manager.fileExists(atPath: file.path) else { continue }
-            try manager.moveItem(at: file, to: URL(fileURLWithPath: url.path + "." + suffix + name))
+            try manager.copyItem(at: file, to: URL(fileURLWithPath: url.path + "." + suffix + name))
         }
-        try manager.copyItem(at: staged, to: url)
+        for name in ["-wal", "-shm"] { try? manager.removeItem(atPath: url.path + name) }
+        // One atomic step: there is a database at this path before, during and after.
+        guard rename(incoming.path, url.path) == 0 else {
+            throw InventoryError.database("The backup could not be put in place. Nothing was lost.")
+        }
     }
 
     /// Creates at most one automatic backup per day and keeps the newest `keep`.
