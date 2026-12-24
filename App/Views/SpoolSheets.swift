@@ -39,8 +39,8 @@ struct SpoolEditor: View {
     var body: some View {
         Form {
             Section(title) {
-                TextField("Manufacturer", text: $spool.manufacturer, prompt: Text("Prusament")).accessibilityLabel("Manufacturer")
-                TextField("Product", text: $spool.productName, prompt: Text("PLA Galaxy")).accessibilityLabel("Product")
+                TextField("Manufacturer", text: $spool.manufacturer, prompt: Text("e.g. Prusament")).accessibilityLabel("Manufacturer")
+                TextField("Product", text: $spool.productName, prompt: Text("e.g. PLA Galaxy")).accessibilityLabel("Product")
                 HStack {
                     TextField("Material", text: $spool.material).accessibilityLabel("Material")
                     Menu("Common") {
@@ -50,7 +50,7 @@ struct SpoolEditor: View {
                     }
                     .fixedSize()
                 }
-                TextField("Color name", text: $spool.colorName, prompt: Text("Galaxy Black")).accessibilityLabel("Color name")
+                TextField("Color name", text: $spool.colorName, prompt: Text("e.g. Galaxy Black")).accessibilityLabel("Color name")
                 ColorPicker(
                     "Color swatch",
                     selection: Binding(get: { Color(hex: spool.colorHex) }, set: { spool.colorHex = $0.hex }),
@@ -74,7 +74,7 @@ struct SpoolEditor: View {
                 TextField("Batch / lot", text: $spool.lot).accessibilityLabel("Batch / lot")
             }
             Section("Use and storage") {
-                TextField("Storage location", text: $spool.location, prompt: Text("Dry box 1")).accessibilityLabel("Storage location")
+                TextField("Storage location", text: $spool.location, prompt: Text("e.g. Dry box 1")).accessibilityLabel("Storage location")
                 OptionalDate(title: "Opened", date: $spool.openedDate)
                 OptionalDate(title: "Last dried", date: $spool.lastDriedDate)
                 TextField("Nozzle temperature (°C)", text: $nozzle).accessibilityLabel("Nozzle temperature (°C)")

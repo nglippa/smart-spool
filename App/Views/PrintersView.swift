@@ -181,8 +181,8 @@ struct PrinterEditor: View {
     var body: some View {
         Form {
             Section(isNew ? "Add Printer" : "Edit Printer") {
-                TextField("Name", text: $printer.name, prompt: Text("MK4S in the office")).accessibilityLabel("Name")
-                TextField("Address", text: $printer.host, prompt: Text("192.168.1.50 or printer.local")).accessibilityLabel("Address")
+                TextField("Name", text: $printer.name, prompt: Text("e.g. MK4S in the office")).accessibilityLabel("Name")
+                TextField("Address", text: $printer.host, prompt: Text("e.g. 192.168.1.50 or printer.local")).accessibilityLabel("Address")
                 TextField("Model (optional)", text: $printer.model).accessibilityLabel("Model (optional)")
                 Picker("Sign in with", selection: $printer.authentication) {
                     Text("PrusaLink user and password").tag(PrinterAuthentication.password)

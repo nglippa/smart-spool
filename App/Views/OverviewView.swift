@@ -72,7 +72,7 @@ struct OverviewView: View {
             Button("Import Spreadsheet…") { model.chooseSpreadsheet() }.buttonStyle(.borderedProminent)
             Button("Add Spool") { model.sheet = .addSpool }
         }
-        .frame(minHeight: 380)
+        .frame(maxWidth: .infinity, minHeight: 380)
     }
 
     private var lowStock: some View {

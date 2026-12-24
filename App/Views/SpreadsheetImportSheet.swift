@@ -175,7 +175,7 @@ struct SpreadsheetImportSheet: View {
             let saved = await model.perform { store in
                 // A restore point from just before the import.
                 if !isDemo {
-                    let stamp = Int(Date().timeIntervalSince1970)
+                    let stamp = InventoryStore.timestamp(Date())
                     try await store.backup(
                         to: backups.appendingPathComponent(
                             "SmartSpool-before-import-\(stamp).\(InventoryStore.backupExtension)"))

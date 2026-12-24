@@ -144,7 +144,7 @@ struct RecordPrintSheet: View {
     var body: some View {
         Form {
             Section("Record a print") {
-                TextField("Name", text: $name, prompt: Text("Bracket, gift box…")).accessibilityLabel("Name")
+                TextField("Name", text: $name, prompt: Text("e.g. Bracket, gift box")).accessibilityLabel("Name")
                 SpoolPicker(title: "Spool", material: nil, selection: $spoolID)
                 if asksAboutCount, let spoolID {
                     CountQuestion(spoolID: spoolID, grams: grams, answer: $answer[spoolID])
