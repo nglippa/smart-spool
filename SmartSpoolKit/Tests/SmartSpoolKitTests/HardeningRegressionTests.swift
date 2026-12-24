@@ -432,3 +432,34 @@ import Testing
         }
     }
 }
+
+@Suite struct AmbiguousHeaderTests {
+    private func columns(_ header: [String], _ row: [String]) -> [SpreadsheetField: Int] {
+        SpreadsheetImporter.guess(Sheet(name: "s", rows: [header, row]), currency: "USD").columns
+    }
+
+    @Test func spoolWeightIsReadOnlyWhenItsMeaningIsClear() {
+        #expect(columns(["Brand", "Spool Weight"], ["X", "750"])[.originalWeight] == 1)
+        let both = columns(["Brand", "Net Weight", "Spool Weight"], ["X", "1000", "200"])
+        #expect(both[.originalWeight] == 1 && both[.emptyWeight] == 2)
+        let unclear = columns(["Brand", "Spool Weight"], ["X", "200"])
+        #expect(unclear[.originalWeight] == nil && unclear[.emptyWeight] == nil)
+    }
+}
+
+/// Workbooks written by two independent libraries (openpyxl and XlsxWriter).
+@Suite struct ThirdPartyWorkbookTests {
+    @Test(arguments: ["openpyxl.xlsx", "xlsxwriter.xlsx"])
+    func titleRowPercentMoneyDatesAndBlankRows(name: String) throws {
+        let sheet = try #require(try SpreadsheetReader.read(url: fixture(name)).first)
+        let mapping = SpreadsheetImporter.guess(sheet, currency: "USD")
+        let rows = SpreadsheetImporter.preview(sheet, mapping: mapping, existing: [])
+        #expect(rows.flatMap(\.errors) == [])
+        let spools = rows.flatMap(\.spools)
+        #expect(spools.map(\.spool.manufacturer) == ["Prusament", "Hatchbox", "Overture"])
+        #expect(spools.map(\.remaining) == [Grams(750), Grams(1000), Grams(375)])
+        #expect(spools.map(\.spool.originalNetWeight) == [Grams(1000), Grams(1000), Grams(750)])
+        #expect(spools.map { $0.spool.purchaseDate.map(ValueParsing.isoDay) } == ["2026-03-04", "2026-11-30", nil])
+        #expect(spools.first?.spool.notes == "café, \"quoted\"")
+    }
+}

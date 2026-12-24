@@ -21,6 +21,21 @@ public enum SpreadsheetImporter {
             headerRow = sheet.rows.firstIndex { row in row.contains { !isBlank($0) } } ?? 0
         }
 
+        // "Spool weight" means the full roll to some people and the bare reel to others.
+        if headerRow < sheet.rows.count,
+            let column = sheet.rows[headerRow].map(normalizedHeader).firstIndex(of: "spool weight"),
+            !columns.values.contains(column)
+        {
+            let values = sheet.rows.dropFirst(headerRow + 1).prefix(500).compactMap {
+                column < $0.count ? Double($0[column].replacingOccurrences(of: ",", with: "")) : nil
+            }
+            if columns[.originalWeight] != nil {
+                if columns[.emptyWeight] == nil { columns[.emptyWeight] = column }
+            } else if !values.isEmpty && values.allSatisfy({ $0 >= 400 || ($0 > 0 && $0 <= 5.5) }) {
+                columns[.originalWeight] = column
+            }
+        }
+
         var mapping = ColumnMapping(
             headerRow: headerRow, columns: columns, weightUnit: .grams,
             dateOrder: currency == "USD" ? .monthFirst : .dayFirst, currency: currency, defaultMaterial: "")
