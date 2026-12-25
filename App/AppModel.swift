@@ -39,6 +39,8 @@ enum AppSheet: Identifiable {
     case weigh(Spool)
     case adjust(Spool)
     case recordPrint
+    /// A print the printer reported that has no job yet.
+    case recordReport(PrinterSuggestion, ExecutionState)
     case finish(PrintExecution, ExecutionState)
     case labels([Spool])
     case importSpreadsheet(URL)
@@ -51,6 +53,7 @@ enum AppSheet: Identifiable {
         case .weigh(let spool): "weigh-\(spool.id)"
         case .adjust(let spool): "adjust-\(spool.id)"
         case .recordPrint: "record"
+        case .recordReport(let report, let outcome): "record-\(report.id)-\(outcome.rawValue)"
         case .finish(let execution, let state): "finish-\(execution.id)-\(state.rawValue)"
         case .labels: "labels"
         case .importSpreadsheet(let url): "import-\(url.path)"

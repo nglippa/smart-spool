@@ -17,6 +17,7 @@ Local only: no account, subscription, analytics or cloud. macOS 15 or newer, App
 | Installing and removing | [docs/INSTALL.md](docs/INSTALL.md) |
 | Using the app | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
 | Connecting PrusaSlicer | [docs/PRUSASLICER.md](docs/PRUSASLICER.md) |
+| Flashforge Adventurer 5M / 5M Pro | [docs/FLASHFORGE.md](docs/FLASHFORGE.md) |
 | How it is built | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | What has and has not been verified | [TESTING.md](TESTING.md) |
 | Current state and open items | [STATE.md](STATE.md) |

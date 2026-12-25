@@ -13,7 +13,7 @@ struct PrintersView: View {
                 ContentUnavailableView {
                     Label("No printers", systemImage: "printer")
                 } description: {
-                    Text("Printers are optional. Add a Prusa printer with PrusaLink to see its status here.\nSmartSpool only reads status and never controls the printer.")
+                    Text("Printers are optional. Add a Prusa (PrusaLink) or Flashforge Adventurer 5M printer to see its status here.\nSmartSpool only reads status and never controls the printer.")
                 } actions: {
                     Button("Add Printer…") { editing = Printer() }.buttonStyle(.borderedProminent)
                 }
@@ -56,7 +56,7 @@ struct PrintersView: View {
                 model.run { try await $0.deletePrinter(id) }
             }
         } message: { _ in
-            Text("Its saved password is removed from the Keychain. Print history is kept.")
+            Text("Its saved password or Printer ID is removed from the Keychain. Print history is kept.")
         }
     }
 
@@ -107,10 +107,15 @@ struct SuggestionRow: View {
         return switch suggestion.kind {
         case .started: "\(printer) started \(file)."
         case .finished: "\(printer) reports \(file) finished. Check the part, then confirm."
-        case .stopped: "\(printer) reports \(file) was stopped. Record what was used."
+        case .stopped:
+            "\(printer) reports \(file) was stopped\(reached). Record what was used."
         case .failed: "\(printer) reported an error during \(file)."
         case .ambiguous: "\(printer) is no longer printing \(file), but how it ended is unknown."
         }
+    }
+
+    private var reached: String {
+        suggestion.progress.map { " at \($0.formatted(.percent.precision(.fractionLength(0))))" } ?? ""
     }
 
     var body: some View {
@@ -129,14 +134,32 @@ struct SuggestionRow: View {
             HStack {
                 if let match {
                     actions(match)
+                } else if PrintMatching.canRecordAsNew(suggestion, in: model.snapshot) {
+                    Text("No matching print job.").font(.caption).foregroundStyle(.secondary)
+                    unmatchedActions
+                    Button("Open Print Jobs") { model.section = .jobs }
                 } else {
-                    Text("No single matching print job.").font(.caption).foregroundStyle(.secondary)
+                    Text("No single matching print job. Finish it from Print Jobs.")
+                        .font(.caption).foregroundStyle(.secondary)
                     Button("Open Print Jobs") { model.section = .jobs }
                 }
                 Button("Dismiss") { model.printerMonitor.dismiss(suggestion) }
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// Recording a print the slicer never told SmartSpool about.
+    @ViewBuilder private var unmatchedActions: some View {
+        switch suggestion.kind {
+        case .started: EmptyView()
+        case .finished: Button("Record It…") { model.sheet = .recordReport(suggestion, .completed) }
+        case .stopped: Button("Record What Was Used…") { model.sheet = .recordReport(suggestion, .canceled) }
+        case .failed: Button("Record What Was Used…") { model.sheet = .recordReport(suggestion, .failed) }
+        case .ambiguous:
+            Button("It Completed…") { model.sheet = .recordReport(suggestion, .completed) }
+            Button("It Failed…") { model.sheet = .recordReport(suggestion, .failed) }
+        }
     }
 
     @ViewBuilder private func actions(_ execution: PrintExecution) -> some View {
@@ -181,19 +204,31 @@ struct PrinterEditor: View {
     var body: some View {
         Form {
             Section(isNew ? "Add Printer" : "Edit Printer") {
-                TextField("Name", text: $printer.name, prompt: Text("e.g. MK4S in the office")).accessibilityLabel("Name")
+                Picker("Printer type", selection: kind) {
+                    Text("Prusa (PrusaLink)").tag(PrinterKind.prusaLink)
+                    Text("Flashforge Adventurer 5M / 5M Pro").tag(PrinterKind.flashforge)
+                }
+                TextField("Name", text: $printer.name, prompt: Text(isFlashforge ? "e.g. 5M Pro in the garage" : "e.g. MK4S in the office")).accessibilityLabel("Name")
                 TextField("Address", text: $printer.host, prompt: Text("e.g. 192.168.1.50 or printer.local")).accessibilityLabel("Address")
-                TextField("Model (optional)", text: $printer.model).accessibilityLabel("Model (optional)")
-                Picker("Sign in with", selection: $printer.authentication) {
-                    Text("PrusaLink user and password").tag(PrinterAuthentication.password)
-                    Text("API key").tag(PrinterAuthentication.apiKey)
+                if isFlashforge {
+                    TextField("Serial number", text: serialNumber, prompt: Text("Starts with SN")).accessibilityLabel("Serial number")
+                    SecureField("Printer ID (check code)", text: $secret).accessibilityLabel("Printer ID")
+                    Text("On the printer, open Network Mode and turn on LAN Only. It then shows a Printer ID: enter that here. The serial number is on the printer's information screen and on the label on its back.\nLAN Only turns off Flashforge's cloud and phone app. The Printer ID is kept in your Mac's Keychain and is sent to the printer unencrypted over your own network.")
+                        .font(.caption).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    TextField("Model (optional)", text: $printer.model).accessibilityLabel("Model (optional)")
+                    Picker("Sign in with", selection: $printer.authentication) {
+                        Text("PrusaLink user and password").tag(PrinterAuthentication.password)
+                        Text("API key").tag(PrinterAuthentication.apiKey)
+                    }
+                    if printer.authentication == .password {
+                        TextField("User", text: $printer.username).accessibilityLabel("User")
+                    }
+                    SecureField(printer.authentication == .password ? "Password" : "API key", text: $secret).accessibilityLabel(printer.authentication == .password ? "Password" : "API key")
+                    Text("On the printer: Settings → Network → PrusaLink. The password is kept in your Mac's Keychain.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                if printer.authentication == .password {
-                    TextField("User", text: $printer.username).accessibilityLabel("User")
-                }
-                SecureField(printer.authentication == .password ? "Password" : "API key", text: $secret).accessibilityLabel(printer.authentication == .password ? "Password" : "API key")
-                Text("On the printer: Settings → Network → PrusaLink. The password is kept in your Mac's Keychain.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
             Section {
                 HStack {
@@ -211,8 +246,18 @@ struct PrinterEditor: View {
             isDisabled: printer.name.trimmingCharacters(in: .whitespaces).isEmpty || printer.host.isEmpty,
             cancel: { dismiss() }, action: save
         )
-        .frame(width: 480, height: 460)
+        .frame(width: 480, height: 500)
         .onAppear { secret = (try? Keychain.secret(for: printer.id)) ?? "" }
+    }
+
+    private var isFlashforge: Bool { printer.connection == .flashforge }
+
+    private var kind: Binding<PrinterKind> {
+        Binding(get: { printer.connection }, set: { printer.kind = $0; result = nil })
+    }
+
+    private var serialNumber: Binding<String> {
+        Binding(get: { printer.serialNumber ?? "" }, set: { printer.serialNumber = $0 })
     }
 
     private func test() {
@@ -223,7 +268,7 @@ struct PrinterEditor: View {
         Task {
             defer { testing = false }
             do {
-                let info = try await PrusaLinkClient(printer: printer, secret: secret).info()
+                let info = try await printer.client(secret: secret).info()
                 result = (true, "Connected." + (info.firmware.map { " Firmware \($0)." } ?? ""))
             } catch {
                 result = (false, error.localizedDescription)
@@ -233,14 +278,16 @@ struct PrinterEditor: View {
 
     private func save() {
         do {
-            _ = try PrusaLinkClient(printer: printer, secret: secret)
+            _ = try printer.client(secret: secret)
             try Keychain.setSecret(secret, for: printer.id)
         } catch {
             result = (false, error.localizedDescription)
             return
         }
         model.printerMonitor.secretChanged(printer.id)
-        let printer = printer
+        var named = self.printer
+        if isFlashforge, named.model.isEmpty { named.model = "Flashforge Adventurer 5M" }
+        let printer = named
         Task {
             if await model.perform({ try await $0.save(printer) }) {
                 await model.printerMonitor.poll(model.snapshot.printers)

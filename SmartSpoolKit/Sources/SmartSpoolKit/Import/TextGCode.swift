@@ -20,8 +20,22 @@ enum TextGCode {
     }
 
     static func read(_ handle: FileHandle, size: Int, name: String) throws -> SliceMetadata {
-        try handle.seek(toOffset: 0)
-        try requireText(try handle.read(upToCount: 64 << 10) ?? Data(), name: name)
+        try read(size: size, name: name) { offset, count in
+            try handle.seek(toOffset: UInt64(offset))
+            return try handle.read(upToCount: count) ?? Data()
+        }
+    }
+
+    /// A G-code file already in memory, as unpacked from a sliced .3mf.
+    static func read(_ data: Data, name: String) throws -> SliceMetadata {
+        try read(size: data.count, name: name) { offset, count in data.dropFirst(offset).prefix(count) }
+    }
+
+    /// Slicers write what matters at the two ends, so a large file is not read in the middle.
+    private static func read(size: Int, name: String, bytes: (_ offset: Int, _ count: Int) throws -> Data) throws
+        -> SliceMetadata
+    {
+        try requireText(try bytes(0, 64 << 10), name: name)
 
         // Start small; widen only when something expected is missing.
         let windows = [(256 << 10, 2 << 20), (4 << 20, 16 << 20), (32 << 20, 32 << 20)]
@@ -29,15 +43,13 @@ enum TextGCode {
         for (headLimit, tailLimit) in windows {
             let whole = size <= headLimit + tailLimit
             parse = Parse()
-            try handle.seek(toOffset: 0)
             if whole {
-                scan(try handle.read(upToCount: size) ?? Data(), into: &parse)
+                scan(try bytes(0, size), into: &parse)
             } else {
-                var head = try handle.read(upToCount: headLimit) ?? Data()
+                var head = try bytes(0, headLimit)
                 if let end = head.lastIndex(of: 0x0A) { head = head[..<end] }
                 scan(head, into: &parse)
-                try handle.seek(toOffset: UInt64(size - tailLimit))
-                var tail = try handle.read(upToCount: tailLimit) ?? Data()
+                var tail = try bytes(size - tailLimit, tailLimit)
                 if let start = tail.firstIndex(of: 0x0A) { tail = tail[tail.index(after: start)...] }
                 scan(tail, into: &parse)
             }

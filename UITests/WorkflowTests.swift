@@ -254,6 +254,46 @@ final class WorkflowTests: XCTestCase {
         XCTAssertTrue(shows(text))
     }
 
+    /// Simulated printer only. A print sent from the slicer leaves no job, so it is recorded from the report.
+    func testFlashforgeReportCanBeRecordedWithoutAJob() async throws {
+        let printer = try MockPrusaLink()
+        try await printer.control("ff-reset")
+        launch()
+        addSpool(maker: "Flashforge", color: "Orange")
+
+        go("5")
+        app.buttons["Add Printer…"].click()
+        app.sheets.popUpButtons.firstMatch.click()
+        app.menuItems["Flashforge Adventurer 5M / 5M Pro"].click()
+        type("Mock 5M", into: "Name")
+        type(printer.address, into: "Address")
+        type("SNMOCK0001", into: "Serial number")
+        let code = app.sheets.secureTextFields.firstMatch
+        code.click()
+        code.typeText("12345678")
+        app.sheets.buttons["Test Connection"].click()
+        XCTAssertTrue(shows("Connected. Firmware 3.1.5.", timeout: 10))
+        app.sheets.buttons["Save"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 10))
+
+        XCTAssertTrue(shows("started bracket.gcode", timeout: 20))
+        try await printer.control("ff-finish")
+        app.toolbars.buttons["Check Now"].click()
+        XCTAssertTrue(shows("reports bracket.gcode finished", timeout: 20))
+
+        app.buttons["Record It…"].click()
+        XCTAssertEqual(app.sheets.textFields["Name"].value as? String, "bracket")
+        XCTAssertEqual(app.sheets.textFields["Filament used or expected (g)"].value as? String, "12.4")
+        app.sheets.popUpButtons.firstMatch.click()
+        app.menuItems.matching(NSPredicate(format: "title CONTAINS 'Orange'")).firstMatch.click()
+        app.sheets.buttons["Record and Deduct"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Record It…"].waitForNonExistence(timeout: 5), "The report must be settled")
+
+        go("2")
+        XCTAssertTrue(shows("987.6 g"))
+    }
+
     /// Simulated printer only; no real hardware is involved.
     func testPrinterReportsAreSuggestionsUntilConfirmed() async throws {
         let printer = try MockPrusaLink()
@@ -274,7 +314,7 @@ final class WorkflowTests: XCTestCase {
         app.buttons["Add Printer…"].click()
         type("Mock MK4", into: "Name")
         type(printer.address, into: "Address")
-        app.sheets.popUpButtons.firstMatch.click()
+        app.sheets.popUpButtons.element(boundBy: 1).click()  // Sign in with
         app.menuItems["API key"].click()
         let key = app.sheets.secureTextFields.firstMatch
         key.click()

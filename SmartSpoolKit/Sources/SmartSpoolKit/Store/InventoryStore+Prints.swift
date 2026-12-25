@@ -29,13 +29,24 @@ extension InventoryStore {
 
     /// A print entered by hand: the job, its spool and (optionally) the deduction, all or nothing.
     /// Recording the same `job` again does nothing.
+    ///
+    /// `printerID` and `printerJobID` tie it to the printer's report, so the same report is recognised later.
+    @discardableResult
     public func recordPrint(
-        _ job: PrintJob, spoolID: UUID?, grams: Grams, completed: Bool, coveredByWeighing: Bool? = nil
-    ) throws {
+        _ job: PrintJob, spoolID: UUID?, grams: Grams, completed: Bool, coveredByWeighing: Bool? = nil,
+        printerID: UUID? = nil, printerJobID: Int? = nil
+    ) throws -> PrintExecution? {
         try database.transaction {
             let exists = try database.scalar("SELECT count(*) FROM jobs WHERE id = ?", [.uuid(job.id)])
-            guard exists.int == 0, let execution = try addJob(job, state: .planned).execution else { return }
-            guard let spoolID else { return }
+            guard exists.int == 0, var execution = try addJob(job, state: .planned).execution else {
+                return try executions(of: job.id).first
+            }
+            if printerJobID != nil {
+                execution.printerID = printerID
+                execution.printerJobID = printerJobID
+                try write(execution)
+            }
+            guard let spoolID else { return execution }
             try assign([ToolAssignment(tool: 0, spoolID: spoolID)], to: execution.id)
             if completed {
                 try finish(
@@ -46,6 +57,7 @@ extension InventoryStore {
                             coveredByWeighing: coveredByWeighing)
                     ])
             }
+            return try storedExecution(execution.id)
         }
     }
 

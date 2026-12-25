@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-SmartSpool.app (SwiftUI)          smartspool-hook (Contents/Helpers, run by PrusaSlicer)
+SmartSpool.app (SwiftUI)          smartspool-hook (Contents/Helpers, run by the slicer)
       │  LibrarySnapshot ▲               │ JSON note
       ▼  async calls     │               ▼
   SmartSpoolKit: InventoryStore (actor) ◀── SlicerInbox
@@ -15,8 +15,8 @@ SmartSpool.app (SwiftUI)          smartspool-hook (Contents/Helpers, run by Prus
 | `App/` | Views, `AppModel` (main actor, observable), printer polling, inbox watching |
 | `SmartSpoolKit/…/Core` | Value types, weights, analytics over a snapshot |
 | `SmartSpoolKit/…/Store` | SQLite wrapper, migrations, ledger, print lifecycle, backup |
-| `SmartSpoolKit/…/Import` | G-code, bgcode, XLSX/CSV reading, column mapping, CSV export |
-| `SmartSpoolKit/…/Printer` | PrusaLink client (GET only), state observer, Keychain |
+| `SmartSpoolKit/…/Import` | G-code, bgcode, sliced 3MF, XLSX/CSV reading, column mapping, CSV export |
+| `SmartSpoolKit/…/Printer` | PrusaLink and Flashforge clients (status only), state observer, Keychain |
 | `SmartSpoolKit/Sources/SmartSpoolHook` | The post-processing helper |
 
 The UI holds a `LibrarySnapshot` value, asks the actor to change something, then reloads the snapshot.
@@ -52,16 +52,22 @@ It uses the system `libsqlite3`; there is no third-party dependency.
 
 ## Printer status
 
-`PrintObserver` turns successive PrusaLink readings into events. Completion is reported only when the
-printer says `FINISHED` for a job that was seen printing; an idle printer is never treated as success.
-Events become suggestions that the user confirms. The client has no way to send commands.
+Both clients conform to `PrinterClient` (`info`, `status`) and produce the same `PrinterStatus`. PrusaLink is
+read with GET. The Flashforge printer answers status only to `POST /detail`; its command paths on the same port
+are never requested, and redirects are refused because the body carries the check code.
+
+`PrintObserver` turns successive statuses into events. Completion is reported only for a job that was seen
+printing; an idle printer is never treated as success. Flashforge statuses have no job number, so
+`FlashforgeJobTracker` assigns one first, preferring "a different print" when unsure. `PrinterLog` keeps both
+and the pending suggestions, which the user confirms. A report may be recorded as a new print only when no
+waiting job could be the same one (`PrintMatching.canRecordAsNew`).
 
 ## Security and privacy
 
-- Not sandboxed: PrusaSlicer launches the helper, which must share the app's data folder. Hardened runtime,
+- Not sandboxed: the slicer launches the helper, which must share the app's data folder. Hardened runtime,
   no entitlements, no administrator rights, no background daemon.
 - Network use is limited to the printer addresses you add; plain HTTP is permitted for local networking only.
-- Printer passwords and API keys are in Keychain (`dev.lippalabs.smartspool.printer`), never in the database
+- Printer passwords, API keys and check codes are in Keychain (`dev.lippalabs.smartspool.printer`), never in the database
   or backups.
 - The helper traps crashes and timeouts and exits 0, and keeps its log under about 64 KB.
 

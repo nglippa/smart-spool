@@ -8,18 +8,85 @@ public struct PrinterSuggestion: Identifiable, Codable, Hashable, Sendable {
     public var fileName: String?
     public var kind: Kind
     public var date: Date
+    public var estimatedGrams: Double?
+    /// 0 to 1, how far the print had got.
+    public var progress: Double?
 
     public enum Kind: String, Codable, Sendable {
         case started, finished, stopped, failed, ambiguous
     }
 
-    public init(printerID: UUID, jobID: Int, fileName: String?, kind: Kind, date: Date = Date()) {
+    public init(
+        printerID: UUID, jobID: Int, fileName: String?, kind: Kind, date: Date = Date(), estimatedGrams: Double? = nil,
+        progress: Double? = nil
+    ) {
         id = UUID()
         self.printerID = printerID
         self.jobID = jobID
         self.fileName = fileName
         self.kind = kind
         self.date = date
+        self.estimatedGrams = estimatedGrams
+        self.progress = progress
+    }
+}
+
+/// Everything remembered about the printers: what was last seen of each and what is waiting for the user.
+/// Saved between launches, so decoding must keep accepting what earlier versions wrote.
+public struct PrinterLog: Codable, Sendable, Equatable {
+    static let suggestionLimit = 20
+
+    private var observers: [UUID: PrintObserver] = [:]
+    public var suggestions: [PrinterSuggestion] = []
+    /// Absent in state saved before Flashforge support.
+    private var trackers: [UUID: FlashforgeJobTracker]?
+
+    public init() {}
+
+    /// Takes one status from a printer and returns it with its print number filled in.
+    @discardableResult
+    public mutating func record(_ status: PrinterStatus, from printer: Printer, at date: Date = Date())
+        -> PrinterStatus
+    {
+        var status = status
+        if printer.connection == .flashforge {
+            var tracker = trackers?[printer.id] ?? FlashforgeJobTracker()
+            status = tracker.identify(status, at: date)
+            trackers = (trackers ?? [:]).merging([printer.id: tracker]) { $1 }
+        }
+        var observer = observers[printer.id] ?? PrintObserver()
+        if let event = observer.observe(status) { add(event, printer: printer.id, status: status, date: date) }
+        observers[printer.id] = observer
+        return status
+    }
+
+    public mutating func forget(_ printerID: UUID) {
+        observers[printerID] = nil
+        trackers?[printerID] = nil
+        suggestions.removeAll { $0.printerID == printerID }
+    }
+
+    private mutating func add(_ event: PrinterEvent, printer: UUID, status: PrinterStatus, date: Date) {
+        let (kind, jobID, fileName): (PrinterSuggestion.Kind, Int, String?) =
+            switch event {
+            case .started(let id, let name): (.started, id, name)
+            case .finished(let id, let name): (.finished, id, name)
+            case .stopped(let id, let name): (.stopped, id, name)
+            case .failed(let id, let name): (.failed, id, name)
+            case .ambiguous(let id, let name): (.ambiguous, id, name)
+            }
+        // A newer report about a print replaces the older one, but keeps what only the older one knew.
+        let earlier = suggestions.last { $0.printerID == printer && $0.jobID == jobID }
+        // A report about a print that is over may arrive with the next print's figures.
+        let current = status.jobID == jobID ? status : nil
+        let reached = current?.progress.flatMap { $0 > 0 && $0 < 1 ? $0 : nil }
+        suggestions.removeAll { $0.printerID == printer && $0.jobID == jobID }
+        suggestions.append(
+            PrinterSuggestion(
+                printerID: printer, jobID: jobID, fileName: fileName, kind: kind, date: date,
+                estimatedGrams: current?.estimatedGrams ?? earlier?.estimatedGrams,
+                progress: reached ?? earlier?.progress))
+        suggestions = Array(suggestions.suffix(Self.suggestionLimit))
     }
 }
 
@@ -30,11 +97,17 @@ public enum PrintMatching {
     static let recentWindow: TimeInterval = 48 * 3600
 
     static func stem(_ name: String) -> String {
-        var result = name.lowercased()
-        for suffix in [".bgcode", ".gcode", ".gco"] where result.hasSuffix(suffix) {
+        printName(name).lowercased()
+    }
+
+    /// The file name without the endings slicers and printers add.
+    public static func printName(_ fileName: String) -> String {
+        var result = fileName
+        // Outer endings first, so that "part.gcode.3mf" loses both.
+        for suffix in [".pp", ".3mf", ".gx", ".bgcode", ".gcode", ".gco"] where result.lowercased().hasSuffix(suffix) {
             result.removeLast(suffix.count)
         }
-        return result
+        return result.isEmpty ? fileName : result
     }
 
     private static func isNamed(_ job: PrintJob?, _ name: String) -> Bool {
@@ -57,6 +130,16 @@ public enum PrintMatching {
             $0.printerJobID == nil && $0.createdAt <= report.date && isNamed(snapshot.job($0.jobID), name)
         }
         return candidates.count == 1 ? candidates[0] : nil
+    }
+
+    /// Whether this report may be recorded as a new print. Not while a print that could be the same one is
+    /// waiting, nor once the report's own print is recorded: either could deduct one physical print twice.
+    public static func canRecordAsNew(_ report: PrinterSuggestion, in snapshot: LibrarySnapshot) -> Bool {
+        if snapshot.executions.contains(where: { isLinked($0, to: report) }) { return false }
+        guard let name = report.fileName.map(stem) else { return true }
+        return !snapshot.executions.contains {
+            !$0.state.isFinished && $0.printerJobID == nil && isNamed(snapshot.job($0.jobID), name)
+        }
     }
 
     /// A print that may be the one reported and has already been recorded, so confirming the report

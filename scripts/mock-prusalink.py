@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""A stand-in for PrusaLink on 127.0.0.1, for the UI tests. It controls no hardware.
+"""A stand-in for PrusaLink and for a Flashforge Adventurer 5M on 127.0.0.1, for the UI tests.
+It controls no hardware.
 
 /api/...            what SmartSpool reads (API key "test-key"); request methods are recorded
 /control/reset      back to printing
 /control/finish     the print finishes (status FINISHED, job endpoint 204)
 /control/methods    the HTTP methods seen on /api
+/detail             Flashforge status (POST, serial "SNMOCK0001", check code "12345678")
+/control/ff-reset   the Flashforge is printing again
+/control/ff-finish  the Flashforge print completes
 """
 import http.server
 import json
@@ -12,6 +16,7 @@ import sys
 
 printing = True
 methods = set()
+flashforge_printing = True
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -23,14 +28,39 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def flashforge(self):
+        length = int(self.headers.get("Content-Length", 0))
+        try:
+            login = json.loads(self.rfile.read(length))
+        except ValueError:
+            return self.reply(200, {"code": -1, "message": "bad request"})
+        if login != {"serialNumber": "SNMOCK0001", "checkCode": "12345678"}:
+            return self.reply(200, {"code": 1, "message": "Access code is different"})
+        detail = {
+            "status": "printing" if flashforge_printing else "completed",
+            "printFileName": "bracket.gcode",
+            "printProgress": 0.4 if flashforge_printing else 1,
+            "printDuration": 400 if flashforge_printing else 1000,
+            "estimatedTime": 600,
+            "estimatedRightWeight": 12.4,
+            "firmwareVersion": "3.1.5",
+        }
+        return self.reply(200, {"code": 0, "message": "Success", "detail": detail})
+
     def handle_request(self):
-        global printing
+        global printing, flashforge_printing
+        if self.path == "/detail" and self.command == "POST":
+            return self.flashforge()
         if self.path.startswith("/control/"):
             if self.path == "/control/reset":
                 printing = True
                 methods.clear()
             elif self.path == "/control/finish":
                 printing = False
+            elif self.path == "/control/ff-reset":
+                flashforge_printing = True
+            elif self.path == "/control/ff-finish":
+                flashforge_printing = False
             return self.reply(200, sorted(methods))
         methods.add(self.command)
         if self.command != "GET":

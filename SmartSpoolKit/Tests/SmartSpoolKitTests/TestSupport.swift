@@ -103,7 +103,8 @@ func makeBGCode(_ blocks: [BGBlock], checksum: Int = 1) -> Data {
 }
 
 /// A zip archive from (path, contents) pairs, deflating every other entry.
-func makeZip(_ files: [(String, String)]) -> Data {
+/// The reader does not check CRCs, and computing them dominates the time for very large entries.
+func makeZip(_ files: [(String, String)], checksums: Bool = true) -> Data {
     var archive = Data()
     var directory = Data()
     for (index, (path, text)) in files.enumerated() {
@@ -111,7 +112,7 @@ func makeZip(_ files: [(String, String)]) -> Data {
         let method = index % 2 == 0 ? 8 : 0
         let stored = method == 8 ? rawDeflate(contents) : contents
         let offset = archive.count
-        let crc = Int(referenceCRC32(contents))
+        let crc = checksums ? Int(referenceCRC32(contents)) : 0
         archive.appendLE(0x0403_4B50, 4)
         archive.appendLE(20, 2)
         archive.appendLE(0, 2)

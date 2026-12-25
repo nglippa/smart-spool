@@ -46,7 +46,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
         NSHumanReadableCopyright: © 2026 Lippa Labs
-        NSLocalNetworkUsageDescription: SmartSpool reads the status of the Prusa printers you add. It never controls them.
+        NSLocalNetworkUsageDescription: SmartSpool reads the status of the printers you add. It never controls them.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         CFBundleURLTypes:

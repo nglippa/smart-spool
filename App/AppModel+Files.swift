@@ -8,7 +8,7 @@ extension AppModel {
 
     func chooseSliceFiles() {
         let panel = NSOpenPanel()
-        panel.message = "Choose G-code or binary G-code files exported from your slicer."
+        panel.message = "Choose G-code or sliced .3mf files exported from your slicer."
         panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK else { return }
         openFiles(panel.urls)
@@ -63,7 +63,7 @@ extension AppModel {
         if !problems.isEmpty { alert = problems.joined(separator: "\n") }
     }
 
-    /// Picks up jobs left by the PrusaSlicer helper.
+    /// Picks up jobs left by the slicer helper.
     func collectSlicerInbox() async {
         guard let store, !isDemo else { return }
         let inbox = paths.inbox
@@ -76,12 +76,12 @@ extension AppModel {
                 }
                 try SlicerInbox.remove(item.url)
             } catch {
-                alert = "A job from PrusaSlicer could not be added: \(error.localizedDescription)"
+                alert = "A job from your slicer could not be added: \(error.localizedDescription)"
             }
         }
         guard !names.isEmpty else { return }
         await refresh()
-        notice = "Added from PrusaSlicer: \(names.joined(separator: ", "))"
+        notice = "Added from your slicer: \(names.joined(separator: ", "))"
     }
 
     // MARK: - Export, backup, restore

@@ -15,12 +15,8 @@ public struct ImportedSlice: Codable, Sendable, Hashable {
     }
 
     public func job(source: JobSource) -> PrintJob {
-        var name = fileName
-        for suffix in [".pp", ".gcode", ".bgcode", ".gco"] where name.lowercased().hasSuffix(suffix) {
-            name.removeLast(suffix.count)
-        }
-        return PrintJob(
-            name: name.isEmpty ? fileName : name, fileName: fileName, fileHash: fileHash, source: source,
+        PrintJob(
+            name: PrintMatching.printName(fileName), fileName: fileName, fileHash: fileHash, source: source,
             metadata: metadata)
     }
 }
@@ -46,17 +42,17 @@ public enum SliceReader {
             try handle.seek(toOffset: 0)
             let magic = try handle.read(upToCount: 4) ?? Data()
 
-            if name.lowercased().hasSuffix(".3mf") || url.pathExtension.lowercased() == "3mf" {
-                throw ImportError(projectFileMessage(name))
-            }
-            if magic.starts(with: [0x50, 0x4B]) && (magic.dropFirst(2).first.map { $0 < 0x10 } ?? false) {
-                throw ImportError(projectFileMessage(name))
-            }
+            let isZip = magic.starts(with: [0x50, 0x4B]) && (magic.dropFirst(2).first.map { $0 < 0x10 } ?? false)
+            let is3MF = name.lowercased().hasSuffix(".3mf") || url.pathExtension.lowercased() == "3mf"
 
-            let metadata =
-                magic == Data("GCDE".utf8)
-                ? try BinaryGCode.read(handle, size: size, name: name)
-                : try TextGCode.read(handle, size: size, name: name)
+            let metadata: SliceMetadata
+            if isZip || is3MF {
+                metadata = try SlicedProject.read(handle, size: size, name: name)
+            } else if magic == Data("GCDE".utf8) {
+                metadata = try BinaryGCode.read(handle, size: size, name: name)
+            } else {
+                metadata = try TextGCode.read(handle, size: size, name: name)
+            }
 
             return ImportedSlice(fileName: name, fileHash: try hash(handle), metadata: metadata)
         } catch let error as ImportError {
@@ -64,11 +60,6 @@ public enum SliceReader {
         } catch {
             throw unreadable
         }
-    }
-
-    private static func projectFileMessage(_ name: String) -> String {
-        "“\(name)” is a project or compressed file, which has no filament estimates SmartSpool can read. "
-            + "In your slicer, choose Export G-code and import that file instead."
     }
 
     private static func hash(_ handle: FileHandle) throws -> String {

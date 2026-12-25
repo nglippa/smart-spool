@@ -306,7 +306,7 @@ public struct PrintExecution: Identifiable, Hashable, Codable, Sendable {
     public var startedAt: Date?
     public var finishedAt: Date?
     public var printerID: UUID?
-    /// PrusaLink's job id, used to avoid confusing two different prints.
+    /// The printer's number for the print, used to avoid confusing two different prints.
     public var printerJobID: Int?
     public var note: String
     /// Incremented each time a finished execution is reopened.
@@ -359,6 +359,10 @@ public enum PrinterAuthentication: String, Codable, Sendable, CaseIterable {
     case apiKey, password
 }
 
+public enum PrinterKind: String, Codable, Sendable, CaseIterable {
+    case prusaLink, flashforge
+}
+
 /// Connection details. The secret lives in the Keychain, never here.
 public struct Printer: Identifiable, Hashable, Codable, Sendable {
     public var id: UUID
@@ -368,11 +372,17 @@ public struct Printer: Identifiable, Hashable, Codable, Sendable {
     public var username: String
     public var model: String
     public var notes: String
+    /// Missing in printers saved before Flashforge support, which were all PrusaLink.
+    public var kind: PrinterKind?
+    /// Flashforge only.
+    public var serialNumber: String?
+
+    public var connection: PrinterKind { kind ?? .prusaLink }
 
     public init(
         id: UUID = UUID(), name: String = "", host: String = "",
         authentication: PrinterAuthentication = .password, username: String = "maker",
-        model: String = "", notes: String = ""
+        model: String = "", notes: String = "", kind: PrinterKind? = nil, serialNumber: String? = nil
     ) {
         self.id = id
         self.name = name
@@ -381,6 +391,8 @@ public struct Printer: Identifiable, Hashable, Codable, Sendable {
         self.username = username
         self.model = model
         self.notes = notes
+        self.kind = kind
+        self.serialNumber = serialNumber
     }
 }
 

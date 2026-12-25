@@ -31,17 +31,18 @@ YOUR FIRST TEN MINUTES
 EVERY TIME YOU PRINT
 
 1. When the print is over, tell SmartSpool. Either:
-   - drag the sliced file (.gcode or .bgcode) onto the window, then open
-     Print Jobs and press Completed, Failed or Canceled, or
+   - drag the sliced file (.gcode, .bgcode or .gcode.3mf) onto the window, then
+     open Print Jobs and press Completed, Failed or Canceled, or
    - press Shift-Command-N and type it in.
 2. Choose the spool you used, check the grams, press Record and Deduct.
    For a failed or canceled print, enter how much was really used.
 
 Nothing is subtracted until you press that button.
 
-Using PrusaSlicer? Open Settings in SmartSpool and follow the four steps under
-PrusaSlicer, once. After that, every file you export shows up under Print Jobs
-by itself.
+Using PrusaSlicer or Orca-Flashforge? Open Settings in SmartSpool and follow the
+steps under Slicer, once. After that, each G-code file you export shows up under
+Print Jobs by itself. In Orca-Flashforge the Print and Send buttons do NOT do
+this: record those prints as above.
 
 If SmartSpool asks "When did this print finish?", it is because you weighed the
 spool (or typed in how much was on it) and it cannot tell whether that was
@@ -69,8 +70,23 @@ GOOD TO KNOW
 - Weigh a spool before or after a print, not while it is printing.
 - Record wasted filament when it happens: select the spool, Adjust, Waste.
 - SmartSpool does not measure filament by itself and never controls your printer.
-- It can read the status of some Prusa printers, but this has not yet been tried
-  on a real printer. It cannot connect to Flashforge printers.
+
+
+YOUR PRINTER (optional)
+
+SmartSpool can show when a Prusa (PrusaLink) or Flashforge Adventurer 5M or
+5M Pro finishes a print. Neither has been tried on a real printer yet.
+
+For a Flashforge:
+1. On the printer, open Network Mode and turn on LAN Only. Note the Printer ID
+   it shows. Note: this switches OFF Flashforge's phone app and cloud.
+2. Note the serial number (label on the back; it starts with SN).
+3. In SmartSpool open Printers, press Add Printer, choose Flashforge, type the
+   printer's IP address, serial number and Printer ID, and press Test Connection.
+
+When a print finishes, a note waits on the Printers screen. Press Record It,
+choose the spool, check the grams, press Record and Deduct. SmartSpool must be
+open while the printer is printing to notice.
 
 
 UPDATE
@@ -81,11 +97,12 @@ Your inventory is kept separately and is not touched.
 
 REMOVE
 
-1. If you set up the PrusaSlicer connection, first delete the SmartSpool line in
-   PrusaSlicer under Print Settings > Output options > Post-processing scripts,
-   and save the profile.
+1. If you set up a slicer connection, first delete the SmartSpool line in the
+   slicer and save the profile. PrusaSlicer: Print Settings > Output options >
+   Post-processing scripts. Orca-Flashforge: Process > Others > Post-processing
+   Scripts.
 2. Drag SmartSpool from Applications to the Trash.
 
 Your inventory stays in ~/Library/Application Support/SmartSpool (in Finder:
 Go > Go to Folder). Delete that folder only if you want to erase it for good.
-Printer passwords are in Keychain Access under "dev.lippalabs.smartspool.printer".
+Printer passwords and IDs are in Keychain Access under "dev.lippalabs.smartspool.printer".

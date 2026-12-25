@@ -125,6 +125,9 @@ struct FinishSheet: View {
 }
 
 struct RecordPrintSheet: View {
+    /// Set when recording a print the printer reported.
+    var report: PrinterSuggestion?
+    var outcome: ExecutionState = .completed
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
@@ -141,6 +144,18 @@ struct RecordPrintSheet: View {
         completed && spoolID.map(model.snapshot.spoolsNeedingCountAnswer(executionID: nil).contains) == true
     }
 
+    /// A print that did not finish is added first; what it used is entered on the next screen.
+    private var unfinished: Bool { report != nil && outcome != .completed }
+
+    private var gramsTitle: String {
+        unfinished ? "Filament the whole print needs (g, optional)" : "Filament used or expected (g)"
+    }
+
+    private var confirmTitle: String {
+        if unfinished { return "Next: What Was Used…" }
+        return completed ? "Record and Deduct" : "Add as Planned"
+    }
+
     var body: some View {
         Form {
             Section("Record a print") {
@@ -149,44 +164,78 @@ struct RecordPrintSheet: View {
                 if asksAboutCount, let spoolID {
                     CountQuestion(spoolID: spoolID, grams: grams, answer: $answer[spoolID])
                 }
-                TextField("Filament used or expected (g)", text: $grams).accessibilityLabel("Filament used or expected (g)")
+                TextField(gramsTitle, text: $grams).accessibilityLabel(gramsTitle)
                 TextField("Print time in minutes (optional)", text: $minutes).accessibilityLabel("Print time in minutes (optional)")
-                Toggle("Already finished successfully: deduct now", isOn: $completed)
+                if let report {
+                    Text(
+                        report.estimatedGrams == nil
+                            ? "The printer gave no weight for this file. Enter what your slicer showed."
+                            : "The weight is the printer's estimate. Change it if your slicer showed something else."
+                    )
+                    .font(.caption).foregroundStyle(.secondary)
+                }
+                if !unfinished {
+                    Toggle("Already finished successfully: deduct now", isOn: $completed)
+                }
                 Text("For several spools in one print, import the G-code instead.")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
         .sheetButtons(
-            confirm: completed ? "Record and Deduct" : "Add as Planned",
-            isDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty || (UserInput.number(grams) ?? 0) <= 0
+            confirm: confirmTitle,
+            isDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty
+                || (!unfinished && (UserInput.number(grams) ?? 0) <= 0)
                 || (asksAboutCount && answer[spoolID] == nil)
-                || (completed && spoolID == nil),
+                || ((completed || unfinished) && spoolID == nil),
             cancel: { dismiss() }, action: record
         )
         .frame(width: 480)
+        .onAppear(perform: prefill)
+    }
+
+    private func prefill() {
+        guard let report else { return }
+        name = report.fileName.map(PrintMatching.printName) ?? ""
+        if let estimate = report.estimatedGrams {
+            grams = estimate.formatted(.number.precision(.fractionLength(0...1)).grouping(.never))
+        }
+        completed = outcome == .completed
     }
 
     private func record() async {
-        guard let value = UserInput.number(grams) else { return }
-        let amount = Grams(value)
+        let value = UserInput.number(grams).flatMap { $0 > 0 ? $0 : nil }
+        guard unfinished || value != nil else { return }
+        let amount = Grams(value ?? 0)
         let spool = model.snapshot.spool(spoolID)
         let seconds = UserInput.number(minutes).map { Int(max(0, min($0, 1_000_000)) * 60) }
         var job = PrintJob(
             name: name.trimmingCharacters(in: .whitespaces),
             metadata: SliceMetadata(
                 estimatedSeconds: seconds,
-                tools: [ToolUsage(tool: 0, grams: amount, material: spool?.material, colorHex: spool?.colorHex)]))
+                tools: [
+                    ToolUsage(
+                        tool: 0, grams: value == nil ? nil : amount, material: spool?.material,
+                        colorHex: spool?.colorHex)
+                ]))
         job.id = jobID
         let entered = job
         let completed = completed
         let spoolID = spoolID
         let covered = asksAboutCount ? answer[spoolID] : nil
+        let report = report
         if await model.perform({
             try await $0.recordPrint(
-                entered, spoolID: spoolID, grams: amount, completed: completed, coveredByWeighing: covered)
+                entered, spoolID: spoolID, grams: amount, completed: completed, coveredByWeighing: covered,
+                printerID: report?.printerID, printerJobID: report?.jobID)
         }) {
-            dismiss()
+            let recorded = model.snapshot.executions.first { $0.jobID == entered.id }
+            if let recorded, completed { model.printerMonitor.resolve(recorded, job: entered) }
+            if let recorded, unfinished {
+                model.sheet = .finish(recorded, outcome)
+            } else {
+                dismiss()
+            }
         }
     }
 }

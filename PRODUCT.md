@@ -3,7 +3,7 @@
 *Every spool. Every print. Every gram.* Intelligent filament management for 3D printing, by Lippa Labs.
 
 ## Who it is for
-First user: a Prusa owner who tracks filament in an Excel workbook. Not a developer. Wants to know
+First user: someone with a Prusa or Flashforge printer who tracks filament in an Excel workbook. Not a developer. Wants to know
 what is on the shelf, what is running out, and whether there is enough for the next print.
 
 ## What it replaces

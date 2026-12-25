@@ -11,7 +11,7 @@ struct SettingsView: View {
 
     private var helper: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/smartspool-hook") }
 
-    /// Quoted for PrusaSlicer, which hands the line to a shell.
+    /// Quoted for the slicer, which hands the line to a shell.
     private var command: String {
         "\"" + helper.path.reduce(into: "") { result, character in
             if "\\\"$`".contains(character) { result.append("\\") }
@@ -106,8 +106,8 @@ struct SettingsView: View {
     }
 
     private var slicer: some View {
-        Section("PrusaSlicer") {
-            Toggle("Receive jobs from PrusaSlicer", isOn: $integrationEnabled)
+        Section("Slicer") {
+            Toggle("Receive jobs from my slicer", isOn: $integrationEnabled)
                 .onChange(of: integrationEnabled) { _, enabled in
                     do {
                         try SlicerInbox.setEnabled(enabled, root: model.paths.root)
@@ -115,7 +115,9 @@ struct SettingsView: View {
                         model.alert = error.localizedDescription
                     }
                 }
-            Text("1. In PrusaSlicer, switch to Expert mode.\n2. Open Print Settings → Output options → Post-processing scripts.\n3. Paste the line below, then save the print profile. Repeat for each print profile you use.\n4. Export or upload G-code as usual. The job appears under Print Jobs.")
+            Text("**PrusaSlicer:** switch to Expert mode, open Print Settings → Output options → Post-processing scripts, paste the line below and save the print profile. Export or upload as usual.")
+                .fixedSize(horizontal: false, vertical: true)
+            Text("**Orca-Flashforge:** turn on Advanced, open Process → Others → Post-processing Scripts, paste the line and save the profile. It runs only when you use File → Export → Export G-code, or “Export G-code file” beside the Print button. After Print or Send, record the print from the Printers screen instead.")
                 .fixedSize(horizontal: false, vertical: true)
             LabeledContent("Line to paste") {
                 HStack {
@@ -132,7 +134,7 @@ struct SettingsView: View {
             if !FileManager.default.isExecutableFile(atPath: helper.path) {
                 Label("The helper is missing from this copy of the app.", systemImage: "xmark.octagon")
             }
-            Text("To remove it, delete the line in PrusaSlicer and save the profile. Do that before deleting SmartSpool, or PrusaSlicer will report a missing script. The helper only reads the G-code.")
+            Text("Repeat for each profile you use. To remove it, delete the line and save the profile. Do that before deleting SmartSpool, or the slicer will report a missing script. The helper only reads the G-code.")
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

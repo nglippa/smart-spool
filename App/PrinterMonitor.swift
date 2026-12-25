@@ -11,47 +11,40 @@ enum PrinterReading: Equatable {
 /// Polls configured printers (read only) and remembers what it saw across restarts.
 @MainActor @Observable
 final class PrinterMonitor {
-    private struct Saved: Codable {
-        var observers: [UUID: PrintObserver] = [:]
-        var suggestions: [PrinterSuggestion] = []
-    }
-
     private(set) var readings: [UUID: PrinterReading] = [:]
-    private(set) var suggestions: [PrinterSuggestion] = []
-    private var observers: [UUID: PrintObserver] = [:]
+    private var log = PrinterLog()
     private var secrets: [UUID: String] = [:]
     private var stateFile: URL?
 
+    var suggestions: [PrinterSuggestion] { log.suggestions }
+
     func load(from file: URL) {
         stateFile = file
-        guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(Saved.self, from: data)
+        guard let data = try? Data(contentsOf: file), let saved = try? JSONDecoder().decode(PrinterLog.self, from: data)
         else { return }
-        observers = saved.observers
-        suggestions = saved.suggestions
+        log = saved
     }
 
     private func persist() {
         guard let stateFile else { return }
-        let saved = Saved(observers: observers, suggestions: suggestions)
-        try? JSONEncoder().encode(saved).write(to: stateFile, options: .atomic)
+        try? JSONEncoder().encode(log).write(to: stateFile, options: .atomic)
     }
 
     func dismiss(_ suggestion: PrinterSuggestion) {
-        suggestions.removeAll { $0.id == suggestion.id }
+        log.suggestions.removeAll { $0.id == suggestion.id }
         persist()
     }
 
     /// Drops reports about a print the user has now recorded.
     func resolve(_ execution: PrintExecution, job: PrintJob?) {
-        suggestions = PrintMatching.reports(suggestions, after: execution, job: job)
+        log.suggestions = PrintMatching.reports(log.suggestions, after: execution, job: job)
         persist()
     }
 
     func forget(_ printerID: UUID) {
         readings[printerID] = nil
-        observers[printerID] = nil
         secrets[printerID] = nil
-        suggestions.removeAll { $0.printerID == printerID }
+        log.forget(printerID)
         persist()
     }
 
@@ -68,35 +61,14 @@ final class PrinterMonitor {
         for printer in printers {
             if readings[printer.id] == nil { readings[printer.id] = .checking }
             do {
-                let client = try PrusaLinkClient(printer: printer, secret: secret(for: printer))
+                let client = try printer.client(secret: secret(for: printer))
                 let status = try await client.status()
-                readings[printer.id] = .online(status)
-                var observer = observers[printer.id] ?? PrintObserver()
-                let before = observer
-                if let event = observer.observe(status) { add(event, printer: printer.id) }
-                if observer != before {
-                    observers[printer.id] = observer
-                    persist()
-                }
+                let before = log
+                readings[printer.id] = .online(log.record(status, from: printer))
+                if log != before { persist() }
             } catch {
                 readings[printer.id] = .offline(error.localizedDescription)
             }
         }
-    }
-
-    private func add(_ event: PrinterEvent, printer: UUID) {
-        let (kind, jobID, fileName): (PrinterSuggestion.Kind, Int, String?) =
-            switch event {
-            case .started(let id, let name): (.started, id, name)
-            case .finished(let id, let name): (.finished, id, name)
-            case .stopped(let id, let name): (.stopped, id, name)
-            case .failed(let id, let name): (.failed, id, name)
-            case .ambiguous(let id, let name): (.ambiguous, id, name)
-            }
-        // A newer report about a job replaces the older one.
-        suggestions.removeAll { $0.printerID == printer && $0.jobID == jobID }
-        suggestions.append(PrinterSuggestion(printerID: printer, jobID: jobID, fileName: fileName, kind: kind))
-        suggestions = Array(suggestions.suffix(20))
-        persist()
     }
 }

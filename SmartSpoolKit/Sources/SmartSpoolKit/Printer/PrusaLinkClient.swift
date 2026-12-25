@@ -1,7 +1,7 @@
 import Foundation
 
 /// Read-only PrusaLink access: it only ever sends HTTP GET.
-public final class PrusaLinkClient: Sendable {
+public final class PrusaLinkClient: PrinterClient {
     private let base: URL
     private let apiKey: String?
     private let session: URLSession

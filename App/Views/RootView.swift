@@ -93,6 +93,7 @@ struct RootView: View {
         case .weigh(let spool): WeighSheet(spool: spool)
         case .adjust(let spool): AdjustSheet(spool: spool)
         case .recordPrint: RecordPrintSheet()
+        case .recordReport(let report, let outcome): RecordPrintSheet(report: report, outcome: outcome)
         case .finish(let execution, let state): FinishSheet(execution: execution, outcome: state)
         case .labels(let spools): LabelSheet(spools: spools)
         case .importSpreadsheet(let url): SpreadsheetImportSheet(url: url)

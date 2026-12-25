@@ -9,13 +9,17 @@ For `--gui`, leave the Mac unlocked and untouched. The script refuses a locked s
 awake, stops a run that cannot bring the app forward or lasts over 15 minutes, and keeps logs and an
 `.xcresult` (with a window screenshot and element tree for failures) in `build/test-results`.
 
-## Measured (2026-12-24, macOS 27.2, Apple silicon, Xcode 27.2)
+## Measured (2026-12-25, macOS 27.2, Apple silicon, Xcode 27.2)
 
 | Suite | Result |
 |---|---|
-| Package tests | all 152 pass |
-| App tests (4) | 4 of 4 in each of three consecutive runs |
-| Screen-driven tests (10) | 10 of 10 in each of three consecutive runs |
+| Package tests | all 178 pass |
+| App tests (4) | 4 of 4, once, run with `xctest` directly: Xcode's test runner hung on the locked Mac |
+| Screen-driven tests (11) | **not run**: the Mac was locked, and macOS would not enable UI automation |
+
+The last complete screen run was on 2026-12-24, before Flashforge support: 10 of 10, three times, with 152
+package and 4 app tests. One screen test has been added since (a Flashforge report recorded without a job) and
+one edited (the new printer-type menu). Both compile; neither has run.
 
 The package tests include seeded runs of random operations checked against a separately written model of the
 accounting rules; histories of simulated physical spools (weighing, printing, undoing, mistakes, hand
@@ -54,8 +58,24 @@ its status and grams cut off.
 
 An older check still stands: a database made by commit 102ca73 opens, reopens a print and restores.
 
+## Flashforge support
+
+- The client, against a stand-in on 127.0.0.1: one `POST /detail`, odd and missing fields, refusals, a redirect
+  that must not carry the check code, an offline printer.
+- The print tracker, with 3,000 random days of printing for each of two naming patterns, polled at random
+  moments with long gaps: it never reported more finishes of a file than happened.
+- From printer status to deducted filament, including a repeated confirmation.
+- Real output of Orca-Flashforge 1.6.1 (command-line slice of a 20 mm cube): `.gcode`, sliced `.3mf`, and the
+  helper run on the G-code, which was left unchanged.
+- New screens rendered to images from a temporary test and inspected, light and dark.
+
+Nothing here touched a real printer, and the Orca-Flashforge window was not driven.
+
 ## Still to verify
 
+- [ ] `scripts/test.sh --gui --runs 3` on an unlocked Mac.
+- [ ] A real Flashforge 5M Pro ([docs/FLASHFORGE.md](docs/FLASHFORGE.md), last section).
+- [ ] The post-processing line pasted into Orca-Flashforge's window, then Export G-code.
 - [ ] A real Prusa printer over PrusaLink: print, finish, cancel, power-cycle, leave the network.
 - [ ] The real spreadsheet ([docs/SPREADSHEET_MIGRATION.md](docs/SPREADSHEET_MIGRATION.md)).
 - [ ] A spreadsheet saved by Microsoft Excel.
@@ -66,5 +86,5 @@ An older check still stands: a database made by commit 102ca73 opens, reopens a 
 
 ## Test data
 
-Fixtures were made for this project: hand-written samples, G-code sliced by PrusaSlicer from a generated
-cube, and workbooks written by openpyxl and XlsxWriter. No real printer is contacted.
+Fixtures were made for this project: hand-written samples, G-code sliced by PrusaSlicer and Orca-Flashforge
+from generated cubes, and workbooks written by openpyxl and XlsxWriter. No real printer is contacted.

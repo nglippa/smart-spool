@@ -1,4 +1,4 @@
-// PrusaSlicer post-processing helper. It reads the exported G-code and leaves a note for the app.
+// Slicer post-processing helper (PrusaSlicer and Orca-based slicers). It reads the exported G-code and leaves a note for the app.
 // It never writes to the G-code, never prints to stdout, and always exits 0:
 // any other exit status would abort the user's export.
 import Foundation

@@ -7,19 +7,23 @@ only when **you** confirm a print, or weigh, adjust or correct a spool. A kitche
 
 ## Printer connection
 
-**No printer connection has been tested with a real printer.** It has only been run against a stand-in
-program that imitates one.
+**No printer connection has been tested with a real printer.** Both have only been run against stand-in
+programs that imitate one.
 
-- Only **PrusaLink** is supported. Flashforge printers, and other brands, cannot be connected.
+- **Prusa** over PrusaLink, and **Flashforge Adventurer 5M / 5M Pro** ([FLASHFORGE.md](FLASHFORGE.md)).
+  Other brands and models cannot be connected.
 - Prusa Connect (the web service) is not supported. MK2.5 and MK3 printers need PrusaLink on a Raspberry Pi.
+- A Flashforge printer must be in LAN Only mode, which turns off Flashforge's cloud and phone app.
 - SmartSpool only reads. It cannot start, pause, stop or change anything on a printer.
 - It looks every 15 seconds, and only while the app is open. A print that starts and ends while SmartSpool
   is closed, or while the Mac is asleep, is not noticed.
 - A report from the printer is a **suggestion**. Nothing is deducted until you confirm it.
 - If SmartSpool saw a print running and did not see how it ended, it says so. It never assumes success.
 - A report is matched to a waiting print only when exactly one has the same file name. Otherwise you choose.
-- If a printer reuses a job number, later reports for that number may not match by themselves.
-- The connection is plain HTTP unless the address starts with `https://`. Use it on your home network.
+- Flashforge printers give prints no number, so SmartSpool works out whether it is still the same print. If
+  a Prusa printer reuses a job number, later reports for that number may not match by themselves.
+- The connection is plain HTTP (a PrusaLink address may start with `https://`; a Flashforge may not). Use it
+  on your home network.
 
 ## Filament tracking
 
@@ -52,9 +56,11 @@ before that, SmartSpool asks when the print finished. Answer honestly and the to
 
 ## Files
 
-- `.gcode` and `.bgcode` are read. `.3mf` is not. Compressed metadata blocks in `.bgcode` are not decoded.
-- Tested with real files from PrusaSlicer 2.9.8 and 2.9.7. OrcaSlicer, Bambu Studio and other slicers'
-  files are read on a best-effort basis and were never tested with their real output.
+- `.gcode`, `.bgcode` and sliced `.3mf` files holding one plate are read. An unsliced project `.3mf`, or one
+  with several plates, is refused with a message. Compressed metadata blocks in `.bgcode` are not decoded.
+- Tested with real files from PrusaSlicer 2.9.8 and 2.9.7 and Orca-Flashforge 1.6.1. OrcaSlicer, Bambu Studio
+  and other slicers' files are read on a best-effort basis and were never tested with their real output.
+- Orca-Flashforge's **Print** and **Send** do not hand the job to SmartSpool; only exporting G-code does.
 
 ## Your data
 

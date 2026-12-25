@@ -1,6 +1,6 @@
 import Foundation
 
-/// Just enough of the zip format to open an .xlsx file, with limits against zip bombs.
+/// Just enough of the zip format to open an .xlsx or sliced .3mf file, with limits against zip bombs.
 struct ZipArchive {
     private struct Entry {
         var method: Int
@@ -16,11 +16,21 @@ struct ZipArchive {
     private let data: Data
     private var entries: [String: Entry] = [:]
     private var inflated = 0
+    private let entryLimit: Int
+    private let totalLimit: Int
     private let damaged: ImportError
 
-    init(_ data: Data, name: String) throws {
+    /// The names of everything inside, lowercased.
+    var paths: [String] { Array(entries.keys) }
+
+    init(
+        _ data: Data, name: String, advice: String = "Save it again from your spreadsheet.",
+        entryLimit: Int = ZipArchive.entryLimit, totalLimit: Int = ZipArchive.totalLimit
+    ) throws {
+        self.entryLimit = entryLimit
+        self.totalLimit = totalLimit
         self.data = Data(data)
-        damaged = ImportError("“\(name)” is damaged and cannot be opened. Save it again from your spreadsheet.")
+        damaged = ImportError("“\(name)” is damaged and cannot be opened. \(advice)")
 
         // The end-of-central-directory record sits within the last 64 KB.
         var end: Int?
@@ -61,8 +71,8 @@ struct ZipArchive {
     /// The file's contents, or `nil` if the archive has no such entry.
     mutating func contents(_ path: String) throws -> Data? {
         guard let entry = entries[path.lowercased()] else { return nil }
-        let tooLarge = ImportError("That workbook expands to more data than SmartSpool can safely open.")
-        guard entry.uncompressed <= Self.entryLimit, entry.uncompressed <= Self.totalLimit - inflated else {
+        let tooLarge = ImportError("That file expands to more data than SmartSpool can safely open.")
+        guard entry.uncompressed <= entryLimit, entry.uncompressed <= totalLimit - inflated else {
             throw tooLarge
         }
         guard entry.flags & 1 == 0,

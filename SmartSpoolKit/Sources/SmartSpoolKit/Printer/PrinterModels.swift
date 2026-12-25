@@ -27,10 +27,13 @@ public struct PrinterStatus: Sendable, Equatable {
     public var timeRemaining: Int?
     public var timePrinting: Int?
     public var fileName: String?
+    /// The printer's own estimate of the filament the file needs, when it reports one.
+    public var estimatedGrams: Double?
+    public var layer: Int?
 
     public init(
         state: PrinterState, jobID: Int? = nil, progress: Double? = nil, timeRemaining: Int? = nil,
-        timePrinting: Int? = nil, fileName: String? = nil
+        timePrinting: Int? = nil, fileName: String? = nil, estimatedGrams: Double? = nil, layer: Int? = nil
     ) {
         self.state = state
         self.jobID = jobID
@@ -38,6 +41,24 @@ public struct PrinterStatus: Sendable, Equatable {
         self.timeRemaining = timeRemaining
         self.timePrinting = timePrinting
         self.fileName = fileName
+        self.estimatedGrams = estimatedGrams
+        self.layer = layer
+    }
+}
+
+/// Reading a printer. No implementation can control one.
+public protocol PrinterClient: Sendable {
+    /// Used to test a connection.
+    func info() async throws -> PrinterInfo
+    func status() async throws -> PrinterStatus
+}
+
+extension Printer {
+    public func client(secret: String) throws -> any PrinterClient {
+        switch connection {
+        case .prusaLink: try PrusaLinkClient(printer: self, secret: secret)
+        case .flashforge: try FlashforgeClient(printer: self, secret: secret)
+        }
     }
 }
 
@@ -64,9 +85,24 @@ public enum PrinterError: LocalizedError, Equatable {
     case unsupportedFirmware
     case badResponse(Int)
     case keychain(Int32)
+    case missingSerialNumber
+    case missingCheckCode
+    case wrongSerialOrCheckCode
+    case lanModeOff
+    case notFlashforge
 
     public var errorDescription: String? {
         switch self {
+        case .missingSerialNumber:
+            "Enter the printer's serial number, including the SN at the start."
+        case .missingCheckCode:
+            "Enter the Printer ID shown on the printer's LAN Only screen."
+        case .wrongSerialOrCheckCode:
+            "The printer rejected the serial number or Printer ID. Compare both with the printer's screen; the serial number starts with SN."
+        case .lanModeOff:
+            "Turn on LAN-only mode on the printer, then try again."
+        case .notFlashforge:
+            "That address answered, but not like a Flashforge Adventurer 5M. Check the address."
         case .invalidAddress:
             "Enter the printer's address, such as 192.168.1.50 or printer.local."
         case .missingSecret:

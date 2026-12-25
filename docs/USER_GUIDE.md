@@ -28,8 +28,8 @@ empty spool and records the difference. This is the most reliable way to keep th
 
 ## Record a print
 
-**From a sliced file:** drag the `.gcode` or `.bgcode` file onto the window, or press ⌘O (see
-[PRUSASLICER.md](PRUSASLICER.md) to have this happen automatically). The job appears under **Print Jobs**.
+**From a sliced file:** drag the `.gcode`, `.bgcode` or `.gcode.3mf` file onto the window, or press ⌘O (see
+[PRUSASLICER.md](PRUSASLICER.md) or [FLASHFORGE.md](FLASHFORGE.md) to have this happen automatically). The job appears under **Print Jobs**.
 Importing a file deducts nothing. When the print is over, press **Completed…**, **Failed…** or
 **Canceled…**, choose the spool for each tool, check the amounts and press **Record and Deduct**. For a
 failed or cancelled print, enter what was actually used.
@@ -59,9 +59,11 @@ Scanning a label with a phone does not open anything, because there is no phone 
 
 ## Printers (optional)
 
-**Printers ▸ Add Printer** connects to PrusaLink by address and password or API key. SmartSpool only reads
-status; it never controls the printer. When a print finishes it shows a suggestion, and nothing is deducted
-until you confirm. The app has to be open to notice.
+**Printers ▸ Add Printer** connects to a Prusa printer (PrusaLink address and password or API key) or a
+Flashforge Adventurer 5M / 5M Pro (address, serial number and Printer ID; see [FLASHFORGE.md](FLASHFORGE.md)).
+SmartSpool only reads status; it never controls the printer. When a print finishes it shows a suggestion, and
+nothing is deducted until you confirm. If no print job matches, **Record It…** creates one from the report.
+The app has to be open to notice.
 
 ## Keeping your data safe
 

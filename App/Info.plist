@@ -59,6 +59,6 @@
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Lippa Labs</string>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>SmartSpool reads the status of the Prusa printers you add. It never controls them.</string>
+	<string>SmartSpool reads the status of the printers you add. It never controls them.</string>
 </dict>
 </plist>
