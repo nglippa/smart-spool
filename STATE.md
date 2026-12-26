@@ -14,7 +14,7 @@ feature freeze, at the owner's request.
 | Independent review | **Gap** | three rounds before Flashforge; the last round's fixes and all Flashforge code were not independently reviewed (self-review only) |
 | PrusaSlicer | **Pass** (real slicer 2.9.8, window and command line) | sending to a printer not tried |
 | Orca-Flashforge files | **Pass** (real slicer 1.6.1, command line) | its window was not driven |
-| Screen-driven tests | **Not run since Flashforge** | 10 of 10 three times before it; the Mac was locked afterwards |
+| Screen-driven tests | **Pass** (automated, simulated printers) | 11 of 11, three times, with Flashforge support in |
 | Visual | **Reviewed** | earlier screens on screen; new ones from offscreen renders. Printer and Settings screenshots are from before |
 | Accessibility | **Unverified** | no VoiceOver, keyboard-only or large-text check |
 | Install from DMG | **Pass on this Mac** (earlier build) | not a downloaded copy, a second Mac, Intel hardware or an update |
@@ -28,15 +28,15 @@ Development has stopped. Next is user acceptance testing.
 
 ## Build for acceptance testing
 `dist/SmartSpool-1.0.0-unsigned-dev.dmg`, universal (arm64 and x86_64), ad-hoc signed, not notarized.
-SHA-256 `7dda3f65fc6906b199c5373220185cc677a587b61165183633a4eb088b3fece7`, built from the code committed
-with this file. The DMG includes [docs/INSTALL.md](docs/INSTALL.md) as "Read Me First".
+SHA-256 `7dda3f65fc6906b199c5373220185cc677a587b61165183633a4eb088b3fece7`, built from the app code in commit
+e4096a3; only tests and notes have changed since. The DMG includes [docs/INSTALL.md](docs/INSTALL.md) as
+"Read Me First".
 
 To try in acceptance testing:
-1. Run `scripts/test.sh --gui --runs 3` with the Mac unlocked.
-2. Install from the DMG and approve it in System Settings (not tested: that prompt on a downloaded copy).
-3. Import the real spreadsheet and compare a few spools with a scale.
-4. Connect the 5M Pro and follow the checks at the end of [docs/FLASHFORGE.md](docs/FLASHFORGE.md).
-5. Print something, record it, and check the number.
+1. Install from the DMG and approve it in System Settings (not tested: that prompt on a downloaded copy).
+2. Import the real spreadsheet and compare a few spools with a scale.
+3. Connect the 5M Pro and follow the checks at the end of [docs/FLASHFORGE.md](docs/FLASHFORGE.md).
+4. Print something, record it, and check the number.
 
 ## Blocking a public release
 1. A Developer ID certificate, then `DEVELOPER_ID=… NOTARY_PROFILE=… scripts/release.sh`. Without it a new

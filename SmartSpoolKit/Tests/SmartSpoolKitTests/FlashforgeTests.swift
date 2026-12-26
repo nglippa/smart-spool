@@ -467,7 +467,7 @@ struct FlashforgeReportTests {
         #expect(PrintMatching.canRecordAsNew(report, in: try await store.snapshot()))
 
         // Imported after the report arrived, so it is not matched, but it may well be this print.
-        var job = PrintJob(name: "bracket", metadata: SliceMetadata(tools: []))
+        let job = PrintJob(name: "bracket", metadata: SliceMetadata(tools: []))
         try await store.recordPrint(job, spoolID: spool.id, grams: Grams(12.4), completed: false)
         var snapshot = try await store.snapshot()
         #expect(!PrintMatching.canRecordAsNew(report, in: snapshot))

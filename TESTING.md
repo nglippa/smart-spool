@@ -14,12 +14,14 @@ awake, stops a run that cannot bring the app forward or lasts over 15 minutes, a
 | Suite | Result |
 |---|---|
 | Package tests | all 178 pass |
-| App tests (4) | 4 of 4, once, run with `xctest` directly: Xcode's test runner hung on the locked Mac |
-| Screen-driven tests (11) | **not run**: the Mac was locked, and macOS would not enable UI automation |
+| App tests (4) | 4 of 4, three times |
+| Screen-driven tests (11) | 11 of 11, three times, against simulated printers |
 
-The last complete screen run was on 2026-12-24, before Flashforge support: 10 of 10, three times, with 152
-package and 4 app tests. One screen test has been added since (a Flashforge report recorded without a job) and
-one edited (the new printer-type menu). Both compile; neither has run.
+The first screen run after Flashforge support failed one test: the new one expected "987.6 g" where the app
+shows whole grams, "988 g". The expected text was corrected and all three runs then passed.
+
+In these three runs Apple's Metal library logged `MDB_MAP_FULL` while the label tests drew their pages. The
+full file is Metal's own shader-cache bookkeeping for this app (about 1 MB), not SmartSpool's data.
 
 The package tests include seeded runs of random operations checked against a separately written model of the
 accounting rules; histories of simulated physical spools (weighing, printing, undoing, mistakes, hand
@@ -73,7 +75,6 @@ Nothing here touched a real printer, and the Orca-Flashforge window was not driv
 
 ## Still to verify
 
-- [ ] `scripts/test.sh --gui --runs 3` on an unlocked Mac.
 - [ ] A real Flashforge 5M Pro ([docs/FLASHFORGE.md](docs/FLASHFORGE.md), last section).
 - [ ] The post-processing line pasted into Orca-Flashforge's window, then Export G-code.
 - [ ] A real Prusa printer over PrusaLink: print, finish, cancel, power-cycle, leave the network.

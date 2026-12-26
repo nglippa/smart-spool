@@ -291,7 +291,7 @@ final class WorkflowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Record It…"].waitForNonExistence(timeout: 5), "The report must be settled")
 
         go("2")
-        XCTAssertTrue(shows("987.6 g"))
+        XCTAssertTrue(shows("988 g left"))  // 1000 − 12.4, shown in whole grams
     }
 
     /// Simulated printer only; no real hardware is involved.
