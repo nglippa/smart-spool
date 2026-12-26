@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 extension AppModel {
     static let sliceExtensions = ["gcode", "gco", "g", "bgcode", "3mf", "pp"]
-    static let spreadsheetExtensions = ["csv", "tsv", "txt", "xlsx", "xls"]
+    static let spreadsheetExtensions = ["csv", "tsv", "txt", "xlsx", "xls", "numbers", "ods", "gsheet"]
 
     func chooseSliceFiles() {
         let panel = NSOpenPanel()
@@ -14,12 +14,23 @@ extension AppModel {
         openFiles(panel.urls)
     }
 
+    /// Opens the import window at its first step.
     func chooseSpreadsheet() {
+        sheet = .importSpreadsheet(nil)
+    }
+
+    func pickSpreadsheet() -> URL? {
         let panel = NSOpenPanel()
         panel.message = "Choose your filament spreadsheet (.xlsx or .csv)."
         panel.allowedContentTypes = Self.spreadsheetExtensions.compactMap { UTType(filenameExtension: $0) }
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        sheet = .importSpreadsheet(url)
+        return panel.runModal() == .OK ? panel.url : nil
+    }
+
+    func saveImportTemplate(sample: Bool, excel: Bool) {
+        let name = "SmartSpool \(sample ? "Example" : "Template").\(excel ? "xlsx" : "csv")"
+        let type = excel ? UTType(filenameExtension: "xlsx") : .commaSeparatedText
+        guard let url = save(name, type: type) else { return }
+        write(excel ? ImportTemplates.xlsx(sample: sample) : ImportTemplates.csv(sample: sample), to: url)
     }
 
     /// Entry point for drag and drop, the Open panel and "Open With".

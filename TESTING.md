@@ -9,7 +9,25 @@ For `--gui`, leave the Mac unlocked and untouched. The script refuses a locked s
 awake, stops a run that cannot bring the app forward or lasts over 15 minutes, and keeps logs and an
 `.xcresult` (with a window screenshot and element tree for failures) in `build/test-results`.
 
-## Measured (2026-12-25, macOS 27.2, Apple silicon, Xcode 27.2)
+## Version 1.1.0 (2026-12-26)
+
+| Suite | Result |
+|---|---|
+| Package tests | all 216 pass |
+| App tests (4) | 4 of 4, once |
+| Screen-driven tests (14) | **not run**: macOS asked for a password to enable UI automation and it was not given. They compile |
+
+Spreadsheet import was checked with made-up sheets laid out like Google Sheets, Excel and Numbers exports,
+and Google's public sample sheet downloaded as `.xlsx` and CSV (read correctly; it holds no filament data).
+The window's steps were rendered to images from a temporary test, and one clean import was driven through to
+its summary in demo mode. Nobody has clicked through it by hand.
+
+Codex reviewed the importer for silently wrong balances, twice. All findings are fixed with tests: an
+unlabelled empty-reel weight skipped the unit question (the first fix, a minimum reel weight, was not enough),
+rows above a later heading row vanished (including one-cell rows), and a price per kilogram was read as a
+spool price. The fixes from the second review have not been reviewed again.
+
+## Version 1.0.0 (2026-12-25, macOS 27.2, Apple silicon, Xcode 27.2)
 
 | Suite | Result |
 |---|---|
@@ -79,6 +97,9 @@ Nothing here touched a real printer, and the Orca-Flashforge window was not driv
 - [ ] The post-processing line pasted into Orca-Flashforge's window, then Export G-code.
 - [ ] A real Prusa printer over PrusaLink: print, finish, cancel, power-cycle, leave the network.
 - [ ] The real spreadsheet ([docs/SPREADSHEET_MIGRATION.md](docs/SPREADSHEET_MIGRATION.md)).
+- [ ] The screen-driven tests on 1.1.0.
+- [ ] A click-through of the import window by hand, including drag and drop and saving a template.
+- [ ] A spreadsheet exported by Numbers.
 - [ ] A spreadsheet saved by Microsoft Excel.
 - [ ] Printed QR labels with a real scanner; print size.
 - [ ] A second Mac from a downloaded DMG (Gatekeeper), and a real Intel Mac.

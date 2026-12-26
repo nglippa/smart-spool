@@ -2,18 +2,37 @@
 
 ## Bring in your spreadsheet
 
-1. Choose **File ▸ Import Spreadsheet…** (⇧⌘I), or drag the file onto the window. `.xlsx` and `.csv` work.
-2. Check which column is which. SmartSpool guesses; change anything it got wrong, including whether weights
-   are grams or kilograms and whether dates are month first or day first.
-3. Read the preview on the right. Rows in red are not imported until fixed in the spreadsheet. Orange
-   notes say what SmartSpool assumed.
-4. Press **Import**. A backup is made first.
+Choose **File ▸ Import Spreadsheet…** (⇧⌘I), or drag the file onto the window. `.xlsx` and `.csv` work.
+Your headings do not have to match anything, and the file is only read, never changed.
+
+**Getting a file.** Google Sheets: **File ▸ Download ▸ Microsoft Excel (.xlsx)** or **Comma-separated
+values (.csv)**. Excel: **File ▸ Save As**. Numbers: **File ▸ Export To**.
+
+The import goes one step at a time. **Back** keeps what you chose, and nothing is added until the last step.
+
+1. **Choose the file.** **Help with spreadsheet formatting** shows an example and saves a blank or filled-in
+   template as CSV or Excel.
+2. **Find the table.** Pick the worksheet and the row holding the headings, if the choice is wrong. Titles
+   above the table are fine.
+3. **Match your columns.** Each column says **Matched**, **Suggested, check this**, **Needs your answer** or
+   **Not imported**. A heading such as just "Weight" could mean several things, so SmartSpool asks.
+4. **Check a few details.** Say what the weights are measured in if the file does not. Set the currency,
+   date order, full spool size and, if your weights include the reel, what an empty reel weighs.
+5. **Preview.** A row with a problem says which cell, what it says and what to type instead. Fix it there, or
+   leave it out. Totals and repeated headings are left out; tick **Import this row anyway** if one is a spool.
+6. **Confirm.** Check the number of spools and the filament left, then tick what you accept: spools arriving
+   full because nothing says otherwise, and rows being skipped. Then press **Import**. A backup is made first.
+
+Only the material is required: a column for it, a product name containing it ("PLA Basic"), or one material
+typed for all rows.
+
+**Save These Choices…** on the confirm step keeps your column matches under a name, offered again when a file
+has the same headings.
 
 Replacing an existing spreadsheet? Follow [SPREADSHEET_MIGRATION.md](SPREADSHEET_MIGRATION.md).
 
 To take an import back: **Settings ▸ Spreadsheets and export ▸ Undo**. Spools you have used since are kept.
-
-Your spreadsheet file is only read, never changed. Keep it until you trust the numbers here.
+Keep your spreadsheet until you trust the numbers here.
 
 ## Add a spool
 

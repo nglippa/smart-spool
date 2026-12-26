@@ -43,7 +43,8 @@ enum AppSheet: Identifiable {
     case recordReport(PrinterSuggestion, ExecutionState)
     case finish(PrintExecution, ExecutionState)
     case labels([Spool])
-    case importSpreadsheet(URL)
+    /// `nil` asks for the file first.
+    case importSpreadsheet(URL?)
 
     var id: String {
         switch self {
@@ -56,7 +57,7 @@ enum AppSheet: Identifiable {
         case .recordReport(let report, let outcome): "record-\(report.id)-\(outcome.rawValue)"
         case .finish(let execution, let state): "finish-\(execution.id)-\(state.rawValue)"
         case .labels: "labels"
-        case .importSpreadsheet(let url): "import-\(url.path)"
+        case .importSpreadsheet(let url): "import-\(url?.path ?? "")"
         }
     }
 }

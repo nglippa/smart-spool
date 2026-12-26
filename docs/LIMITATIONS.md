@@ -69,3 +69,17 @@ before that, SmartSpool asks when the print finished. Answer honestly and the to
   since, to bring the numbers back in line.
 - If the database is damaged, SmartSpool offers a restore and keeps the damaged files. The newest changes
   in a damaged file may be unrecoverable.
+
+## Spreadsheet import
+
+- Reads `.xlsx`, `.csv` and tab-separated files. Numbers, OpenDocument, old `.xls` and Google Sheets link
+  files must be exported first. Zip64 `.xlsx` is rejected.
+- Column headings are recognised in English. Any column can still be matched by hand.
+- Matching uses fixed rules, so it can be wrong. Check the column and preview steps.
+- One table is imported at a time. A second table beside or below the first is not imported.
+- Only cell values are read. Colour, strikethrough and other formatting mean nothing, and hidden rows are
+  imported like any other.
+- A formula is read as the result the spreadsheet last saved.
+- A lone `1.234` in a price column is read as a decimal. A weight of `2.345` typed as text in a CSV is read
+  as 2345 g, with a warning.
+- Saved column choices are offered only when the headings are exactly the same.

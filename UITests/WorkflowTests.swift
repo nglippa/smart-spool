@@ -190,16 +190,42 @@ final class WorkflowTests: XCTestCase {
         XCTAssertTrue(shows("997 g"))
     }
 
-    func testImportSpreadsheet() throws {
+    private func spreadsheet(_ lines: [String]) throws -> URL {
         let csv = folder.appendingPathComponent("inventory.csv")
-        try """
-        Brand,Type,Colour,Weight left (g),Cost
-        Prusament,PETG,Orange,640,29.99
-        Hatchbox,PLA,White,"1,000",22
-        """.write(to: csv, atomically: true, encoding: .utf8)
+        try lines.joined(separator: "\n").write(to: csv, atomically: true, encoding: .utf8)
+        return csv
+    }
+
+    /// The import window's main button, waited for and pressed.
+    private func press(_ identifier: String = "import.continue") {
+        let button = app.sheets.buttons[identifier]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "No button “\(identifier)”")
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: button)
+        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 5), .completed, "“\(identifier)” stayed disabled")
+        button.click()
+    }
+
+    private func column(_ index: Int) -> XCUIElement { app.sheets.popUpButtons["import.column.\(index)"] }
+
+    private func choose(_ title: String, forColumn index: Int) {
+        XCTAssertTrue(column(index).waitForExistence(timeout: 5))
+        column(index).click()
+        app.menuItems[title].firstMatch.click()
+    }
+
+    private let ambiguousWeights = [
+        "Brand,Material,Color,Weight", "Prusament,PETG,Orange,640", "Overture,PLA,Black,820",
+    ]
+
+    func testImportSpreadsheet() throws {
+        let csv = try spreadsheet([
+            "Brand,Type,Colour,Weight left (g),Cost", "Prusament,PETG,Orange,640,29.99",
+            "Hatchbox,PLA,White,\"1,000\",22",
+        ])
         launch()
-        // File ▸ Import Spreadsheet…, then the file's path in the open panel.
+        // File ▸ Import Spreadsheet…, Choose File…, then the file's path in the open panel.
         app.typeKey("i", modifierFlags: [.command, .shift])
+        press("import.chooseFile")
         let panel = app.dialogs.firstMatch
         XCTAssertTrue(panel.waitForExistence(timeout: 10), "No open panel")
         app.typeKey("g", modifierFlags: [.command, .shift])
@@ -208,12 +234,76 @@ final class WorkflowTests: XCTestCase {
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(panel.sheets.firstMatch.waitForNonExistence(timeout: 5))
         app.typeKey(.return, modifierFlags: [])
-        let button = app.sheets.buttons["Import 2 Spools"]
-        XCTAssertTrue(button.waitForExistence(timeout: 10))
-        button.click()
+
+        press()  // Table
+        press()  // Columns
+        press()  // Check: the heading states the unit
+        press()  // Preview
+        XCTAssertTrue(app.sheets.buttons["Import 2 Spools"].waitForExistence(timeout: 5))
+        press("import.import")
+        press("import.done")
         XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertTrue(shows("640 g"))
         XCTAssertTrue(shows("Imported 2 spools"))
+    }
+
+    func testImportAsksWhatAnAmbiguousWeightIs() throws {
+        let csv = try spreadsheet(ambiguousWeights)
+        launch()
+        try deliver(csv)
+        press()  // Table
+        XCTAssertTrue(shows("Needs your answer"))
+        XCTAssertFalse(app.sheets.buttons["import.continue"].isEnabled, "It would guess the weight")
+        choose("Remaining weight", forColumn: 3)
+        press()  // Columns
+        XCTAssertTrue(app.sheets.buttons["import.unit.confirm"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.sheets.buttons["import.continue"].isEnabled, "It would assume the unit")
+        press("import.unit.confirm")
+        press()  // Check
+        press()  // Preview
+        press("import.import")
+        press("import.done")
+        XCTAssertTrue(shows("640 g"))
+        XCTAssertTrue(shows("820 g"))
+    }
+
+    func testImportWithABadCellCorrectedInThePreview() throws {
+        let csv = try spreadsheet([
+            "Brand,Material,Color,Amount Left (g)", "Prusament,PETG,Orange,640", "Overture,PLA,Black,lots",
+            "Polymaker,ASA,White,820",
+        ])
+        launch()
+        try deliver(csv)
+        press()  // Table
+        press()  // Columns
+        press()  // Check
+        type("350", into: "import.correction.3.3")
+        press("import.apply.3.3")
+        press()  // Preview
+        XCTAssertTrue(app.sheets.buttons["Import 3 Spools"].waitForExistence(timeout: 5))
+        press("import.import")
+        press("import.done")
+        XCTAssertTrue(shows("350 g"))
+    }
+
+    func testImportKeepsChoicesWhenGoingBack() throws {
+        let csv = try spreadsheet(ambiguousWeights)
+        launch()
+        try deliver(csv)
+        press()  // Table
+        choose("Remaining weight", forColumn: 3)
+        press()  // Columns
+        press("import.unit.confirm")
+        press("import.back")
+        XCTAssertEqual(column(3).value as? String, "Remaining weight")
+        press("import.back")
+        press()  // Table
+        XCTAssertEqual(column(3).value as? String, "Remaining weight")
+        press()  // Columns
+        XCTAssertTrue(app.sheets.popUpButtons["import.unit"].waitForExistence(timeout: 5), "Asked about the unit again")
+        press("import.cancel")
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(shows("Welcome to SmartSpool"), "Cancelling must add nothing")
     }
 
     func testInvalidInputIsExplainedAndNothingIsSaved() {

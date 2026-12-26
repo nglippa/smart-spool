@@ -130,6 +130,10 @@ public struct ColumnMapping: Sendable, Equatable {
     public var dateOrder: DateOrder
     public var currency: String
     public var defaultMaterial: String
+    /// Full spool size for rows that give none.
+    public var defaultOriginalWeight = Grams(1000)
+    /// Empty reel weight for rows that give none; `nil` means unknown.
+    public var defaultEmptyWeight: Grams?
 
     public init(
         headerRow: Int = 0, columns: [SpreadsheetField: Int] = [:], weightUnit: WeightUnit = .grams,
@@ -154,4 +158,20 @@ public struct ImportRow: Identifiable, Sendable {
     /// Matches a spool already in inventory.
     public var isDuplicate: Bool
     public var summary: String
+    /// The same failures as `errors`, with the cell at fault.
+    public var problems: [RowProblem] = []
+    /// Nothing said how much was left, so the spool is taken to be full.
+    public var assumedFull = false
+    /// Set when the row is not a spool at all.
+    public var skipped: SkipReason?
+}
+
+public struct RowProblem: Sendable, Hashable {
+    public var field: SpreadsheetField
+    /// Zero-based column, when the field has one.
+    public var column: Int?
+    public var columnName: String
+    public var value: String
+    public var reason: String
+    public var suggestion: String
 }

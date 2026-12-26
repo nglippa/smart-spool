@@ -1,7 +1,8 @@
 # State
 
-As of 2026-12-25. Version 1.0.0 (build 1). **A beta test build is publicly downloadable. It is not ready to be
-relied on:** no real printer and no real spreadsheet has been tried, and it is not signed by Apple.
+As of 2026-12-26. Version 1.1.0 (build 2), local only: not pushed or released. **The public download is still
+the 1.0.0 beta, without the new importer. Neither is ready to be relied on:** no real printer has been tried,
+the first real spreadsheet failed to import and has not been seen, and the app is not signed by Apple.
 
 ## Where things are
 
@@ -16,6 +17,18 @@ relied on:** no real printer and no real spreadsheet has been tried, and it is n
 The public download was fetched without signing in and matched the checksum. The image includes
 [docs/INSTALL.md](docs/INSTALL.md) as "Read Me First". `scripts/release.sh` rebuilds it into `dist/`, which
 is not in the repository.
+
+## New in 1.1.0: spreadsheet import
+
+The first beta user could not import their spreadsheet: the columns did not line up. The importer was rebuilt
+as a step-by-step window that matches columns by heading and contents, asks when unsure, finds the heading
+row, leaves out totals, explains each bad cell, offers templates and can save column choices. It uses fixed
+rules on the Mac. Design: [docs/superpowers/specs/2026-12-26-spreadsheet-import-design.md](docs/superpowers/specs/2026-12-26-spreadsheet-import-design.md).
+
+**Not yet known:** whether it reads that user's spreadsheet. Get the file, and keep a fixture with its layout
+and made-up values.
+
+The local image is `dist/SmartSpool-1.1.0-unsigned-dev.dmg`.
 
 ## What it does
 Spool inventory with an append-only ledger (no double deductions, nothing below zero), G-code, bgcode and
@@ -32,7 +45,7 @@ Flashforge support was added after the feature freeze, at the owner's request. D
 
 | Area | Status | Evidence or what is missing |
 |---|---|---|
-| Automated tests | **Pass** | 178 package tests; 4 app and 11 screen-driven tests, three times each |
+| Automated tests | **Partial** | 216 package and 4 app tests pass; the 14 screen-driven tests have not run on 1.1.0 |
 | Inventory accounting | **Pass** (automated) | ledger, randomized model, simulated physical spools, concurrency |
 | Crash, damaged data, restore | **Pass** (automated, restore also by hand) | power loss not tested |
 | Independent review | **Gap** | three rounds before Flashforge; the last round's fixes and all Flashforge code were self-reviewed only |
@@ -43,7 +56,7 @@ Flashforge support was added after the feature freeze, at the owner's request. D
 | Install from DMG | **Pass on this Mac** (earlier build) | not a browser download, a second Mac, Intel hardware or an update |
 | PrusaLink printer status | **Unverified** | simulated only; no real printer |
 | Flashforge printer status | **Unverified** | simulated only; no real printer |
-| Spreadsheet import | **Unverified** for real use | generated and third-party-library files only |
+| Spreadsheet import | **Unverified** for real use | made-up files and one public Google Sheets sample; screens from offscreen renders |
 | Signing and notarization | **Fail** | no Developer ID |
 | Name clearance | **Fail** | an App Store app is called "SmartSpool"; no trademark search |
 
@@ -53,7 +66,7 @@ Details of each check: [TESTING.md](TESTING.md).
 
 1. Download the image in a browser, install it, and approve it under System Settings → Privacy & Security.
    That prompt has not been tried on a downloaded copy.
-2. Import the real spreadsheet and compare a few spools with a scale.
+2. Install 1.1.0, import the real spreadsheet and compare a few spools with a scale.
 3. Connect the 5M Pro (LAN Only mode, serial number, Printer ID) and follow the checks at the end of
    [docs/FLASHFORGE.md](docs/FLASHFORGE.md).
 4. Print something, record it, and check the number.

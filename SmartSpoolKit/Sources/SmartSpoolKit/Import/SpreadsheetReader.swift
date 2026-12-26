@@ -19,6 +19,10 @@ public enum SpreadsheetReader {
         let name = url.lastPathComponent
         let ext = url.pathExtension.lowercased()
         let resolved = url.resolvingSymlinksInPath()
+        // Older Numbers documents are folders, so this comes before the file checks.
+        if ["numbers", "ods"].contains(ext) && resolved.hasDirectoryPath {
+            throw ImportError("Export “\(name)” as an Excel (.xlsx) or CSV file, then import that.")
+        }
         let attributes = try? FileManager.default.attributesOfItem(atPath: resolved.path)
         guard attributes?[.type] as? FileAttributeType == .typeRegular else {
             throw ImportError("“\(name)” could not be opened.")
@@ -30,6 +34,15 @@ public enum SpreadsheetReader {
             throw ImportError("“\(name)” could not be opened.")
         }
         guard !data.isEmpty else { throw ImportError("“\(name)” is empty.") }
+        // Google Drive keeps a shortcut on disk, not the spreadsheet itself.
+        if ext == "gsheet" {
+            throw ImportError(
+                "“\(name)” is only a shortcut to a Google Sheet. Open it in Google Sheets and choose "
+                    + "File ▸ Download ▸ Microsoft Excel (.xlsx).")
+        }
+        if ["numbers", "ods"].contains(ext) && !data.starts(with: [0x50, 0x4B, 0x03, 0x04]) {
+            throw ImportError("Export “\(name)” as an Excel (.xlsx) or CSV file, then import that.")
+        }
 
         if data.starts(with: [0xD0, 0xCF, 0x11, 0xE0]) {
             throw ImportError(

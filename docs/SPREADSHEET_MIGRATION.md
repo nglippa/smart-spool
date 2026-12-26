@@ -5,19 +5,21 @@ Do this once, with the spreadsheet you actually use. The spreadsheet is only rea
 ## Before
 
 1. Save a copy of the spreadsheet somewhere safe, dated.
-2. In the copy, note four numbers: how many spools you own, the total grams remaining, the total original
-   grams, and the total spent. A `=SUM()` at the bottom of each column will do (remove those total rows,
-   or leave a blank row above them and untick them in the preview).
+2. Note four numbers: how many spools you own, the total grams remaining, the total original grams, and the
+   total spent. A `=SUM()` at the bottom of each column will do; a row labelled "Total" is left out of the
+   import.
 3. Weigh two or three spools and write the results down. These are your spot checks.
 
 ## Import
 
 1. **File ▸ Import Spreadsheet…** and choose the file.
-2. Check every column match, the weight unit and the date order. A column headed only "Spool Weight" can
-   mean the full roll or the empty reel, so look at what SmartSpool chose.
-3. Read each orange note. "Assuming 1 kg" means a spool's original weight was not found.
-4. Red rows are not imported. Fix them in the copy and start again, so nothing is left behind.
-5. Press **Import**.
+2. Check the worksheet, the heading row and every column match. A column headed only "Spool Weight" can mean
+   the full roll or the empty reel, so SmartSpool asks.
+3. Answer the weight unit and check the date order.
+4. In the preview, read each note. "Assuming 1 kg" means a spool's original weight was not found.
+5. Fix or leave out every row with a problem, and check that the rows left out as totals or headings are not
+   spools.
+6. On the last step, compare the spool count and filament left with your four numbers, then press **Import**.
 
 ## Reconcile
 
