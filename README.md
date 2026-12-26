@@ -6,7 +6,16 @@ filament spreadsheet: what you have, how much is left, what each print used and 
 
 Local only: no account, subscription, analytics or cloud. macOS 15 or newer, Apple silicon and Intel.
 
-> **Before any public release:** an unrelated App Store app is already called "SmartSpool" (The SPLX
+## Download
+
+**[Download SmartSpool 1.0.0 beta (.dmg)](https://github.com/nglippa/smart-spool/releases/download/v1.0.0-beta.1/SmartSpool-1.0.0-unsigned-dev.dmg)**
+· [release notes](https://github.com/nglippa/smart-spool/releases/tag/v1.0.0-beta.1)
+
+This test build is not signed with an Apple developer certificate or notarized. After dragging it to
+Applications, open it once, click **Done** on the warning, then go to **System Settings → Privacy & Security**
+and click **Open Anyway**. Printer status has not been tried on a real printer.
+
+> **Name not cleared:** an unrelated App Store app is already called "SmartSpool" (The SPLX
 > Company LLC, oilfield software), and there are similarly named filament managers. No trademark register
 > has been searched. See [docs/RESEARCH.md](docs/RESEARCH.md).
 
