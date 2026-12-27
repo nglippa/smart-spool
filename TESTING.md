@@ -15,7 +15,12 @@ awake, stops a run that cannot bring the app forward or lasts over 15 minutes, a
 |---|---|
 | Package tests | all 216 pass |
 | App tests (4) | 4 of 4, once |
-| Screen-driven tests (14) | **not run**: macOS asked for a password to enable UI automation and it was not given. They compile |
+| Screen-driven tests (14) | each passed at least once on this app code, **never all in one run** |
+
+The first screen run passed 8. Three new tests failed because they handed the app a CSV as Finder would,
+which it does not accept; the error boxes left on screen, and other windows in front of the app, failed three
+more. After the tests were changed to use the open panel, a second run passed those six. The screen was then
+locked partway, and the tests left in that run had all passed in the first.
 
 Spreadsheet import was checked with made-up sheets laid out like Google Sheets, Excel and Numbers exports,
 and Google's public sample sheet downloaded as `.xlsx` and CSV (read correctly; it holds no filament data).
@@ -97,7 +102,7 @@ Nothing here touched a real printer, and the Orca-Flashforge window was not driv
 - [ ] The post-processing line pasted into Orca-Flashforge's window, then Export G-code.
 - [ ] A real Prusa printer over PrusaLink: print, finish, cancel, power-cycle, leave the network.
 - [ ] The real spreadsheet ([docs/SPREADSHEET_MIGRATION.md](docs/SPREADSHEET_MIGRATION.md)).
-- [ ] The screen-driven tests on 1.1.0.
+- [ ] One uninterrupted run of all the screen-driven tests on 1.1.0.
 - [ ] A click-through of the import window by hand, including drag and drop and saving a template.
 - [ ] A spreadsheet exported by Numbers.
 - [ ] A spreadsheet saved by Microsoft Excel.

@@ -1,22 +1,20 @@
 # State
 
-As of 2026-12-26. Version 1.1.0 (build 2), local only: not pushed or released. **The public download is still
-the 1.0.0 beta, without the new importer. Neither is ready to be relied on:** no real printer has been tried,
-the first real spreadsheet failed to import and has not been seen, and the app is not signed by Apple.
+As of 2026-12-26. Version 1.1.0 (build 2). **A beta test build is publicly downloadable. It is not ready to be
+relied on:** no real printer has been tried, the first real spreadsheet failed to import in 1.0.0 and has not
+been seen, and the app is not signed by Apple.
 
 ## Where things are
 
 | What | Where |
 |---|---|
 | Source | <https://github.com/nglippa/smart-spool> (public, branch `main`) |
-| Download | [1.0.0 beta release](https://github.com/nglippa/smart-spool/releases/tag/v1.0.0-beta.1), tag `v1.0.0-beta.1` |
-| Disk image | `SmartSpool-1.0.0-unsigned-dev.dmg`, about 5 MB, universal (arm64 and x86_64), ad-hoc signed, not notarized |
-| SHA-256 | `7dda3f65fc6906b199c5373220185cc677a587b61165183633a4eb088b3fece7` |
-| Built from | the app code in commit e4096a3; only tests and documents have changed since |
+| Download | [1.1.0 beta release](https://github.com/nglippa/smart-spool/releases/tag/v1.1.0-beta.1), tag `v1.1.0-beta.1` |
+| Disk image | `SmartSpool-1.1.0-unsigned-dev.dmg`, about 6 MB, universal (arm64 and x86_64), ad-hoc signed, not notarized |
+| SHA-256 | `c611c57e2f6ccbda0795d5afa92c27e9320c320ad8982e4d5fbd8073019a41c5` |
 
-The public download was fetched without signing in and matched the checksum. The image includes
-[docs/INSTALL.md](docs/INSTALL.md) as "Read Me First". `scripts/release.sh` rebuilds it into `dist/`, which
-is not in the repository.
+The image includes [docs/INSTALL.md](docs/INSTALL.md) as "Read Me First". `scripts/release.sh` rebuilds it
+into `dist/`, which is not in the repository.
 
 ## New in 1.1.0: spreadsheet import
 
@@ -27,8 +25,6 @@ rules on the Mac. Design: [docs/superpowers/specs/2026-12-26-spreadsheet-import-
 
 **Not yet known:** whether it reads that user's spreadsheet. Get the file, and keep a fixture with its layout
 and made-up values.
-
-The local image is `dist/SmartSpool-1.1.0-unsigned-dev.dmg`.
 
 ## What it does
 Spool inventory with an append-only ledger (no double deductions, nothing below zero), G-code, bgcode and
@@ -45,7 +41,7 @@ Flashforge support was added after the feature freeze, at the owner's request. D
 
 | Area | Status | Evidence or what is missing |
 |---|---|---|
-| Automated tests | **Partial** | 216 package and 4 app tests pass; the 14 screen-driven tests have not run on 1.1.0 |
+| Automated tests | **Pass**, with a gap | 216 package and 4 app tests; 14 screen-driven tests each passed, over two runs |
 | Inventory accounting | **Pass** (automated) | ledger, randomized model, simulated physical spools, concurrency |
 | Crash, damaged data, restore | **Pass** (automated, restore also by hand) | power loss not tested |
 | Independent review | **Gap** | three rounds before Flashforge; the last round's fixes and all Flashforge code were self-reviewed only |
@@ -64,7 +60,7 @@ Details of each check: [TESTING.md](TESTING.md).
 
 ## Acceptance testing
 
-1. Download the image in a browser, install it, and approve it under System Settings → Privacy & Security.
+1. Download the 1.1.0 image in a browser, install it, and approve it under System Settings → Privacy & Security.
    That prompt has not been tried on a downloaded copy.
 2. Install 1.1.0, import the real spreadsheet and compare a few spools with a scale.
 3. Connect the 5M Pro (LAN Only mode, serial number, Printer ID) and follow the checks at the end of

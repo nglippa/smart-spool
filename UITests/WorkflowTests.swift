@@ -217,13 +217,9 @@ final class WorkflowTests: XCTestCase {
         "Brand,Material,Color,Weight", "Prusament,PETG,Orange,640", "Overture,PLA,Black,820",
     ]
 
-    func testImportSpreadsheet() throws {
-        let csv = try spreadsheet([
-            "Brand,Type,Colour,Weight left (g),Cost", "Prusament,PETG,Orange,640,29.99",
-            "Hatchbox,PLA,White,\"1,000\",22",
-        ])
-        launch()
-        // File ▸ Import Spreadsheet…, Choose File…, then the file's path in the open panel.
+    /// File ▸ Import Spreadsheet…, Choose File…, then the file's path in the open panel. The app does not
+    /// claim spreadsheet documents, so macOS will not hand it one the way `deliver` does.
+    private func openImport(_ csv: URL) {
         app.typeKey("i", modifierFlags: [.command, .shift])
         press("import.chooseFile")
         let panel = app.dialogs.firstMatch
@@ -234,6 +230,15 @@ final class WorkflowTests: XCTestCase {
         app.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(panel.sheets.firstMatch.waitForNonExistence(timeout: 5))
         app.typeKey(.return, modifierFlags: [])
+    }
+
+    func testImportSpreadsheet() throws {
+        let csv = try spreadsheet([
+            "Brand,Type,Colour,Weight left (g),Cost", "Prusament,PETG,Orange,640,29.99",
+            "Hatchbox,PLA,White,\"1,000\",22",
+        ])
+        launch()
+        openImport(csv)
 
         press()  // Table
         press()  // Columns
@@ -250,7 +255,7 @@ final class WorkflowTests: XCTestCase {
     func testImportAsksWhatAnAmbiguousWeightIs() throws {
         let csv = try spreadsheet(ambiguousWeights)
         launch()
-        try deliver(csv)
+        openImport(csv)
         press()  // Table
         XCTAssertTrue(shows("Needs your answer"))
         XCTAssertFalse(app.sheets.buttons["import.continue"].isEnabled, "It would guess the weight")
@@ -273,7 +278,7 @@ final class WorkflowTests: XCTestCase {
             "Polymaker,ASA,White,820",
         ])
         launch()
-        try deliver(csv)
+        openImport(csv)
         press()  // Table
         press()  // Columns
         press()  // Check
@@ -289,7 +294,7 @@ final class WorkflowTests: XCTestCase {
     func testImportKeepsChoicesWhenGoingBack() throws {
         let csv = try spreadsheet(ambiguousWeights)
         launch()
-        try deliver(csv)
+        openImport(csv)
         press()  // Table
         choose("Remaining weight", forColumn: 3)
         press()  // Columns

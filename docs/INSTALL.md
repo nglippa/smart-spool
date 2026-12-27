@@ -19,10 +19,12 @@ got from the person who made it for you.
 
 YOUR FIRST TEN MINUTES
 
-1. Bring in your spreadsheet: File > Import Spreadsheet. Check that each column
-   was recognised, look at the preview, then press Import. Your spreadsheet is
-   only read, never changed. Keep it until you trust SmartSpool.
-   No spreadsheet? Press Command-N to add a spool.
+1. Bring in your spreadsheet: File > Import Spreadsheet, and follow the steps.
+   It asks when it is not sure what a column means. On the last step, compare
+   the number of spools and the filament left with your sheet, then press Import.
+   From Google Sheets, first use File > Download > Microsoft Excel (.xlsx).
+   Your spreadsheet is only read, never changed. Keep it until you trust
+   SmartSpool. No spreadsheet? Press Command-N to add a spool.
 2. Open Filament Library. Check a few spools against the real ones.
 3. Put one spool on a kitchen scale, select it, press Weigh, and type the number.
    SmartSpool needs to know the weight of the empty reel to work out what is left.
