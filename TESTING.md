@@ -55,7 +55,13 @@ seen on a Mac that first installed by browser download. Sparkle's windows are co
 
 **Signing.** The release image was signed with the real key. `scripts/verify-release.sh` passed all 15 checks
 (versions, build, tag name, address, length, signature), and the signature fails with one bit changed.
-Delivery from GitHub and the key backup have not been tried.
+An encrypted key backup was made and checked against the app's key; restoring it has not been tried.
+
+**Delivery from GitHub.** After publishing, a throwaway copy labelled 1.1.9 read the live feed, downloaded
+1.2.0 from the release, verified it and installed it on quit. The installed program is byte-identical to the
+published one, and it upgraded a populated, made-up 1.1.0 inventory with identical records. The copy was set to
+install without a click; the clicks are covered by the update-window tests. Not tried: a first install by
+browser download, with its **Open Anyway** prompt.
 
 **Failed upgrade.** On a volume too full for the safety copy, the released 1.2.0 left the 1.1.0 inventory
 exactly as it was; with room freed it upgraded, and 1.1.0 opened the safety copy with identical records,

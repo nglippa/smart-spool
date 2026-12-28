@@ -60,7 +60,7 @@ Flashforge support was added after the feature freeze, at the owner's request. D
 | Visual | **Reviewed** | earlier screens on screen; Flashforge screens from offscreen renders |
 | Accessibility | **Unverified** | no VoiceOver, keyboard-only or large-text check by a person |
 | Install from DMG | **Pass on this Mac** (earlier build) | not a browser download, a second Mac or Intel hardware |
-| In-app updates | **Partial** | update, failure and window tests pass with test copies; GitHub delivery not tried |
+| In-app updates | **Pass** with test copies | update, failure and window tests pass with test copies; a test copy updated from the live GitHub release |
 | Update from 1.0.0 and 1.1.0 | **Pass on this Mac** (scripted) | records and balances identical; not dragged onto Applications, no second Mac |
 | PrusaLink printer status | **Unverified** | simulated only; no real printer |
 | Flashforge printer status | **Unverified** | simulated only; no real printer |
