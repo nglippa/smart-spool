@@ -1,27 +1,26 @@
 # State
 
-As of 2026-12-28. Version 1.2.0 (build 4), **built and committed locally; not pushed or published.** The
-public download is still 1.1.0. It is not ready to be relied on: no real printer has been tried, nothing has
-been delivered from GitHub, and the app is not signed by Apple.
+As of 2026-12-28. Version 1.2.0 (build 4), **published** as a beta, and the public download.
+It is still a test build: no real printer has been tried and the app is not signed by Apple.
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| Source | branch `spoollore-macos-filament-app`, ahead of GitHub's `main` |
-| New disk image | `dist/SmartSpool-1.2.0-unsigned-dev.dmg`, about 8 MB, universal (arm64 and x86_64), ad-hoc signed, not notarized |
+| Source | GitHub's `main`; the released code is tag `v1.2.0-beta.1` |
+| Disk image | `dist/SmartSpool-1.2.0-unsigned-dev.dmg`, about 8 MB, universal (arm64 and x86_64), ad-hoc signed, not notarized |
 | SHA-256 | `b5f3811bfbeda9447aa4b69b53f57301a1cc5de995961a4023d6232654299c43` |
-| Public download | [1.1.0 beta release](https://github.com/nglippa/smart-spool/releases/tag/v1.1.0-beta.1) |
+| Public download | [1.2.0 beta release](https://github.com/nglippa/smart-spool/releases/tag/v1.2.0-beta.1) |
 
 The image includes [docs/INSTALL.md](docs/INSTALL.md) as "Read Me First". `scripts/release.sh` rebuilds it
 into `dist/`, which is not in the repository. What changed: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
 
 ## In-app updates
 
-1.2.0 (build 4) updates itself with Sparkle from `appcast.xml` on `main`. **That file does not exist yet**, so
-until a release is published a manual check reports an error. There is one channel: GitHub's "pre-release" tick
+1.2.0 (build 4) updates itself with Sparkle from `appcast.xml` on `main`. It lists 1.2.0.
+There is one channel: GitHub's "pre-release" tick
 changes nothing. The signed feed for this image is `dist/appcast-v1.2.0-beta.1.xml`. An encrypted copy of
-the signing key was made on 2026-12-28; restoring from it has not been tried. The staged steps for publishing:
+the signing key was made on 2026-12-28; restoring from it has not been tried. How to publish the next one:
 [docs/RELEASING.md](docs/RELEASING.md).
 
 ## New in 1.2.0
@@ -75,7 +74,7 @@ Details of each check: [TESTING.md](TESTING.md).
 
 1. Optionally, one complete screen run on the final build: `scripts/test.sh --gui` (needs your password, an
    unlocked screen and no input).
-2. Publish in the stages in [docs/RELEASING.md](docs/RELEASING.md).
+2. Update the beta user's copy by hand (the release notes give the steps), then check a few spools.
 3. Import the real spreadsheet on that Mac, and weigh a few spools against the result.
 4. Connect the 5M Pro (LAN Only mode, serial number, Printer ID) and follow the checks at the end of
    [docs/FLASHFORGE.md](docs/FLASHFORGE.md).

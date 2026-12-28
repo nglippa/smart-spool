@@ -8,8 +8,11 @@ Local only: no account, subscription, analytics or cloud. macOS 15 or newer, App
 
 ## Download
 
-**[Download SmartSpool 1.1.0 beta (.dmg)](https://github.com/nglippa/smart-spool/releases/download/v1.1.0-beta.1/SmartSpool-1.1.0-unsigned-dev.dmg)**
-· [release notes](https://github.com/nglippa/smart-spool/releases/tag/v1.1.0-beta.1)
+**[Download SmartSpool 1.2.0 beta (.dmg)](https://github.com/nglippa/smart-spool/releases/download/v1.2.0-beta.1/SmartSpool-1.2.0-unsigned-dev.dmg)**
+· [release notes](https://github.com/nglippa/smart-spool/releases/tag/v1.2.0-beta.1)
+
+From 1.2.0 on, the app updates itself. Coming from an older version, download this once, quit SmartSpool,
+drag the new one onto Applications and choose **Replace**.
 
 This test build is not signed with an Apple developer certificate or notarized. After dragging it to
 Applications, open it once, click **Done** on the warning, then go to **System Settings → Privacy & Security**

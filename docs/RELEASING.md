@@ -61,7 +61,7 @@ approval. A draft release is no help: installed copies cannot download from a dr
 5. Publish: merge to `main` with `appcast.xml` listing 1.2.0 only. Then download the image and `.sha256` from
    the release and `appcast.xml` from `main` (GitHub may serve the old one for a few minutes), and run
    `scripts/verify-release.sh` on the downloads.
-6. On the beta user's Mac: in the old version, **Settings ▸ Export Everything**; quit; download 1.2.0,
+6. On the beta user's Mac: in the old version, **Settings ▸ Back Up Now**; quit; download 1.2.0,
    replace the app in Applications, **Open Anyway**, and compare a few spools. This is the last download by
    hand: the version they have now cannot update itself.
 7. Rehearse the first real update through `update-staging` as in step 4 before listing it on `main`.
