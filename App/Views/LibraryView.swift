@@ -119,7 +119,10 @@ struct LibraryView: View {
                 if let spool = model.snapshot.spool(model.selectedSpoolID), !spool.isVoided {
                     SpoolInspector(spool: spool).id(spool.id)
                 } else {
-                    ContentUnavailableView("No spool selected", systemImage: "circle.dashed")
+                    ContentUnavailableView(
+                        model.selectedSpoolIDs.count > 1
+                            ? "\(model.selectedSpoolIDs.count) spools selected" : "No spool selected",
+                        systemImage: "circle.dashed")
                 }
             }
             .inspectorColumnWidth(min: 260, ideal: 300, max: 380)
@@ -181,10 +184,15 @@ struct LibraryView: View {
                         model.selectedSpoolID = row.id
                         showInspector = true
                     } label: {
-                        SpoolTile(row: row, isSelected: model.selectedSpoolID == row.id)
+                        SpoolTile(row: row, isSelected: model.selectedSpoolIDs.contains(row.id))
                     }
                     .buttonStyle(.plain)
-                    .contextMenu { SpoolMenu(spool: row.spool) }
+                    // A tile that is part of a selection made in the table speaks for all of it.
+                    .contextMenu {
+                        SpoolMenu(
+                            spools: model.selectedSpoolIDs.contains(row.id)
+                                ? rows.filter { model.selectedSpoolIDs.contains($0.id) }.map(\.spool) : [row.spool])
+                    }
                 }
             }
             .padding(16)
@@ -193,7 +201,7 @@ struct LibraryView: View {
 
     private func table(_ rows: [SpoolRow]) -> some View {
         @Bindable var model = model
-        return Table(rows, selection: $model.selectedSpoolID, sortOrder: $sortOrder) {
+        return Table(rows, selection: $model.selectedSpoolIDs, sortOrder: $sortOrder) {
             TableColumn("Spool", value: \.name) { row in
                 HStack {
                     Swatch(colorHex: row.spool.colorHex)
@@ -217,7 +225,7 @@ struct LibraryView: View {
                 .width(min: 80, ideal: 90)
         }
         .contextMenu(forSelectionType: UUID.self) { ids in
-            if let spool = model.snapshot.spool(ids.first) { SpoolMenu(spool: spool) }
+            SpoolMenu(spools: rows.filter { ids.contains($0.id) }.map(\.spool))
         } primaryAction: { ids in
             if let spool = model.snapshot.spool(ids.first) { model.sheet = .editSpool(spool) }
         }
@@ -254,24 +262,5 @@ struct SpoolTile: View {
             "\(row.name), \(row.material), \(row.remaining.formatted) left, "
                 + "\(Int((row.fraction * 100).rounded())) percent, \(row.status.title)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
-struct SpoolMenu: View {
-    @Environment(AppModel.self) private var model
-    let spool: Spool
-
-    var body: some View {
-        Button("Edit…") { model.sheet = .editSpool(spool) }
-        Button("Weigh…") { model.sheet = .weigh(spool) }
-        Button("Adjust…") { model.sheet = .adjust(spool) }
-        Button("Add Another Like This…") { model.sheet = .duplicateSpool(spool) }
-        Button("Label…") { model.sheet = .labels([spool]) }
-        Divider()
-        Button(spool.isArchived ? "Unarchive" : "Archive") {
-            let id = spool.id
-            let archived = !spool.isArchived
-            model.run { try await $0.setArchived(archived, spoolID: id) }
-        }
     }
 }

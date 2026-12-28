@@ -127,6 +127,7 @@ struct FinishSheet: View {
 struct RecordPrintSheet: View {
     /// Set when recording a print the printer reported.
     var report: PrinterSuggestion?
+    var initialSpool: UUID?
     var outcome: ExecutionState = .completed
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -195,6 +196,7 @@ struct RecordPrintSheet: View {
     }
 
     private func prefill() {
+        if spoolID == nil { spoolID = initialSpool }
         guard let report else { return }
         name = report.fileName.map(PrintMatching.printName) ?? ""
         if let estimate = report.estimatedGrams {

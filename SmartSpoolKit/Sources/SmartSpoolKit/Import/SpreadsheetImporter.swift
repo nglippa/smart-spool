@@ -3,6 +3,10 @@ import Foundation
 public enum SpreadsheetImporter {
     private static let maximumQuantity = 100
     private static let maximumGrams = 100_000.0
+    /// No single spool of filament is bigger than this.
+    private static let maximumSpoolGrams = 25_000.0
+    /// A full size under this is only believed when its unit is written.
+    private static let minimumBareSpoolGrams = 50.0
 
     // MARK: - Guessing
 
@@ -45,7 +49,10 @@ public enum SpreadsheetImporter {
             mapping.headerRow >= 0 && mapping.headerRow < sheet.rows.count ? sheet.rows[mapping.headerRow] : []
         let data = sheet.rows.dropFirst(max(0, mapping.headerRow + 1)).prefix(2000)
         return mapping.columns.filter { $0.key.isWeight }.sorted { $0.value < $1.value }.compactMap { field, column in
+            if mapping.unitOverrides[field] != nil { return nil }
             if column < header.count && headerUnit(header[column]) != nil { return nil }
+            // Percentages have no unit to ask about.
+            if isPercent(field, column: column, header: header) { return nil }
             let cells = data.compactMap { column < $0.count && !isBlank($0[column]) ? $0[column] : nil }
             // An empty reel column has nothing to convert.
             if cells.isEmpty && field == .emptyWeight { return nil }
@@ -58,7 +65,6 @@ public enum SpreadsheetImporter {
     public static func guessUnit(_ sheet: Sheet, mapping: ColumnMapping) -> (unit: WeightUnit, isStated: Bool) {
         let header =
             mapping.headerRow >= 0 && mapping.headerRow < sheet.rows.count ? sheet.rows[mapping.headerRow] : []
-        let data = sheet.rows.dropFirst(max(0, mapping.headerRow + 1)).prefix(2000)
         // One labelled column says nothing about an unlabelled one beside it, a reel's included.
         let isStated = unstatedWeightFields(sheet, mapping: mapping).isEmpty
         // The reel's heading does not set the unit for the filament.
@@ -68,15 +74,8 @@ public enum SpreadsheetImporter {
         }
 
         // Bare values such as 1 or 0.75 are kilograms; nobody owns a 1 g spool.
-        func numbers(_ fields: [SpreadsheetField]) -> [Double] {
-            fields.compactMap { mapping.columns[$0] }.flatMap { column in
-                data.compactMap {
-                    column < $0.count ? Double($0[column].replacingOccurrences(of: ",", with: ".")) : nil
-                }
-            }
-        }
-        let originals = numbers([.originalWeight])
-        let others = numbers([.remainingWeight, .usedWeight])
+        let originals = bareNumbers(sheet, mapping: mapping, fields: [.originalWeight])
+        let others = bareNumbers(sheet, mapping: mapping, fields: [.remainingWeight, .usedWeight])
         var unit = WeightUnit.grams
         if !originals.isEmpty {
             if originals.allSatisfy({ $0 > 0 && $0 <= 5.5 }) { unit = .kilograms }
@@ -84,6 +83,45 @@ public enum SpreadsheetImporter {
             unit = .kilograms
         }
         return (unit, isStated)
+    }
+
+    /// The numbers written without a unit in these fields' columns. "1,000" is a thousand unless the
+    /// sheet's weights elsewhere use the comma for decimals.
+    private static func bareNumbers(_ sheet: Sheet, mapping: ColumnMapping, fields: [SpreadsheetField]) -> [Double] {
+        let header =
+            mapping.headerRow >= 0 && mapping.headerRow < sheet.rows.count ? sheet.rows[mapping.headerRow] : []
+        let data = sheet.rows.dropFirst(max(0, mapping.headerRow + 1)).prefix(2000)
+            .filter { !TableStructure.isTotalLine($0) }
+        func cells(_ column: Int) -> [String] {
+            data.compactMap { column < $0.count ? $0[column].trimmingCharacters(in: .whitespacesAndNewlines) : nil }
+        }
+        let decimalCommas = mapping.columns.contains { entry in
+            entry.key.isWeight && cells(entry.value).contains(where: ValueParsing.hasDecimalComma)
+        }
+        return fields.compactMap { field in
+            mapping.columns[field].flatMap { isPercent(field, column: $0, header: header) ? nil : $0 }
+        }.flatMap(cells).compactMap { value in
+            let thousands = !decimalCommas && ValueParsing.isCommaGrouped(value)
+            return Double(value.replacingOccurrences(of: ",", with: thousands ? "" : "."))
+        }
+    }
+
+    /// Whether a unit remembered from another file still makes sense for this one's numbers.
+    static func suits(_ unit: WeightUnit, _ sheet: Sheet, mapping: ColumnMapping) -> Bool {
+        let suggested = guessUnit(sheet, mapping: mapping).unit
+        if Set([unit, suggested]) == [.grams, .kilograms] { return false }
+        let originals = bareNumbers(sheet, mapping: mapping, fields: [.originalWeight])
+        let amounts = bareNumbers(sheet, mapping: mapping, fields: [.remainingWeight, .usedWeight, .grossWeight])
+        return originals.allSatisfy {
+            (minimumBareSpoolGrams...maximumSpoolGrams).contains($0 * unit.gramsPerUnit)
+        } && amounts.allSatisfy {
+            $0 * unit.gramsPerUnit <= maximumSpoolGrams && !(unit == .grams && isSmallFraction($0))
+        }
+    }
+
+    /// Under 10 and not whole, which in grams almost always means kilograms.
+    private static func isSmallFraction(_ value: Double) -> Bool {
+        value > 0 && value < 10 && value != value.rounded()
     }
 
     /// Lowercased, without units, currency signs or punctuation.
@@ -117,15 +155,34 @@ public enum SpreadsheetImporter {
         header.lowercased().split { !$0.isLetter }.reversed().lazy.compactMap { WeightUnit(word: String($0)) }.first
     }
 
+    /// A "Remaining %" or "Percent used" column.
+    private static func isPercent(_ field: SpreadsheetField, column: Int, header: [String]) -> Bool {
+        guard column >= 0 && column < header.count, field == .remainingWeight || field == .usedWeight else {
+            return false
+        }
+        let name = header[column].lowercased()
+        return ["%", "percent", "pct"].contains(where: name.contains)
+    }
+
     private static func isBlank(_ text: String) -> Bool {
         text.allSatisfy(\.isWhitespace)
     }
 
     // MARK: - Preview
 
+    /// The sheet with left-out rows emptied, so they sway nothing while row numbers stay put.
+    static func blanking(_ sheet: Sheet, rows: some Sequence<Int>) -> Sheet {
+        var sheet = sheet
+        for index in rows where sheet.rows.indices.contains(index) { sheet.rows[index] = [] }
+        return sheet
+    }
+
     /// `including` names rows (as numbered in the spreadsheet) to read although they do not look like spools.
+    /// `typed` holds values the user entered for a row, by field, which also serves fields that have no
+    /// column. `leftOut` names rows, by index, that the user chose not to import.
     public static func preview(
-        _ sheet: Sheet, mapping: ColumnMapping, existing: [Spool], including: Set<Int> = []
+        _ sheet: Sheet, mapping: ColumnMapping, existing: [Spool], including: Set<Int> = [],
+        typed: [Int: [SpreadsheetField: String]] = [:], leftOut: [Int: SkipReason] = [:]
     ) -> [ImportRow] {
         let header =
             mapping.headerRow >= 0 && mapping.headerRow < sheet.rows.count ? sheet.rows[mapping.headerRow] : []
@@ -138,13 +195,15 @@ public enum SpreadsheetImporter {
         let everyColumnStates = mapping.columns.keys
             .allSatisfy { !$0.isWeight || columnUnits[$0] != nil }
         if Set(columnUnits.values).count < 2 && everyColumnStates { columnUnits = [:] }
+        for (field, unit) in mapping.unitOverrides { columnUnits[field] = unit }
         let percentFields = Set(
             mapping.columns.filter { entry in
                 guard entry.value >= 0 && entry.value < header.count else { return false }
                 let name = header[entry.value].lowercased()
                 return ["%", "percent", "pct"].contains(where: name.contains)
             }.keys)
-        let skipped = TableStructure.skippedRows(sheet, mapping: mapping)
+        let skipped = TableStructure.skippedRows(blanking(sheet, rows: leftOut.keys), mapping: mapping)
+            .merging(leftOut) { _, chosen in chosen }
 
         let inventory = Set(existing.filter { !$0.isVoided }.map(Key.init))
         var seen: [Key: Int] = [:]
@@ -156,7 +215,7 @@ public enum SpreadsheetImporter {
             if cells.allSatisfy(isBlank) { continue }
             // At and above the headings, only rows worth mentioning.
             if index <= mapping.headerRow && skipped[index] == nil { continue }
-            if let reason = skipped[index], !including.contains(index + 1) {
+            if let reason = skipped[index], leftOut[index] != nil || !including.contains(index + 1) {
                 let text = cells.filter { !isBlank($0) }.joined(separator: " · ")
                 result.append(ImportRow(
                     id: index + 1, spools: [], errors: [], warnings: [], isDuplicate: false,
@@ -164,7 +223,8 @@ public enum SpreadsheetImporter {
                 continue
             }
             var reader = RowReader(
-                cells: cells, header: header, mapping: mapping, columnUnits: columnUnits, percentFields: percentFields)
+                cells: cells, header: header, mapping: mapping, columnUnits: columnUnits, percentFields: percentFields,
+                typed: typed[index + 1] ?? [:])
             var row = reader.row(index + 1)
             if let new = row.spools.first {
                 let key = Key(new.spool)
@@ -187,6 +247,17 @@ public enum SpreadsheetImporter {
             result.append(row)
         }
         return result
+    }
+
+    /// A material written as a word of the product's name.
+    static func inferMaterial(_ product: String) -> String? {
+        let words = product.uppercased().replacingOccurrences(of: "PET-G", with: "PETG")
+            .split { !$0.isLetter && !$0.isNumber && $0 != "+" }.map(String.init)
+        for word in words {
+            if let preset = Material.presets.first(where: { $0.uppercased() == word }) { return preset }
+            if ["PA", "PA6", "PA12"].contains(word) { return "Nylon" }
+        }
+        return nil
     }
 
     private struct Key: Hashable {
@@ -212,11 +283,14 @@ public enum SpreadsheetImporter {
         var errors: [String] { problems.map(\.reason) }
         var warnings: [String] = []
         var assumedFull = false
+        var assumedSize = false
+        let typed: [SpreadsheetField: String]
 
         init(
             cells: [String], header: [String], mapping: ColumnMapping, columnUnits: [SpreadsheetField: WeightUnit],
-            percentFields: Set<SpreadsheetField>
+            percentFields: Set<SpreadsheetField>, typed: [SpreadsheetField: String]
         ) {
+            self.typed = typed
             self.header = header
             self.percentFields = percentFields
             self.cells = cells
@@ -225,17 +299,22 @@ public enum SpreadsheetImporter {
         }
 
         func raw(_ field: SpreadsheetField) -> String {
+            if let value = typed[field] { return value.trimmingCharacters(in: .whitespacesAndNewlines) }
             guard let column = mapping.columns[field], column >= 0, column < cells.count else { return "" }
             return cells[column].trimmingCharacters(in: .whitespacesAndNewlines)
         }
 
         /// Records why a row cannot be imported, naming the cell at fault and what to do about it.
-        mutating func fail(_ field: SpreadsheetField, _ reason: String, fix: String) {
+        mutating func fail(
+            _ field: SpreadsheetField, _ reason: String, fix: String, missing: Bool = false,
+            alternative: SpreadsheetField? = nil
+        ) {
             let column = mapping.columns[field]
             let name = column.map { $0 >= 0 && $0 < header.count && !header[$0].isEmpty ? header[$0] : "Column \($0 + 1)" }
             problems.append(RowProblem(
                 field: field, column: column, columnName: name ?? field.title,
-                value: String(raw(field).prefix(200)), reason: reason, suggestion: fix))
+                value: String(raw(field).prefix(200)), reason: reason, suggestion: fix, isMissing: missing,
+                alternative: alternative))
         }
 
         /// The cell's text, with formula errors reported and the export's injection guard removed.
@@ -256,6 +335,45 @@ public enum SpreadsheetImporter {
             return String(value.prefix(10_000))
         }
 
+        /// The unit of a number in this field that does not write its own. A value typed for a field with
+        /// no column is asked for in grams.
+        func unit(_ field: SpreadsheetField) -> WeightUnit {
+            columnUnits[field]
+                ?? (typed[field] != nil && mapping.columns[field] == nil ? .grams : mapping.weightUnit)
+        }
+
+        /// The value is a number with no unit of its own, and is being read as grams.
+        func isAssumedGrams(_ field: SpreadsheetField) -> Bool {
+            let value = raw(field)
+            // SmartSpool wrote its own export in grams, to the milligram.
+            return header != CSVExporter.inventoryHeadings && unit(field) == .grams && !percentFields.contains(field)
+                && !value.contains { $0.isLetter || $0 == "%" }
+        }
+
+        /// A figure like 0.6 in a column of grams is kilograms more often than not.
+        mutating func refuseSmallFraction(_ field: SpreadsheetField, _ amount: Grams?, of original: Grams) {
+            guard let amount, original >= Grams(100), isAssumedGrams(field),
+                SpreadsheetImporter.isSmallFraction(amount.value)
+            else { return }
+            let kilograms = Grams(amount.value * 1000).value.formatted(.number.grouping(.never))
+            fail(field, "\(field.title) “\(raw(field))” has no unit and is too small to be taken as grams.",
+                 fix: "Type \(kilograms) g, or \(amount.value.formatted()) g if you really mean grams.")
+        }
+
+        /// More than a little over the full size means one of the two numbers is wrong.
+        mutating func checkAmount(_ field: SpreadsheetField, _ remaining: Grams, of original: Grams) {
+            guard remaining > original else { return }
+            let excess = remaining.value - original.value
+            if excess > 50 && excess > original.value * 0.2 {
+                fail(field,
+                     "That leaves \(remaining.formatted) on a spool that only holds \(original.formatted).",
+                     fix: "Correct the amount left or the full spool size, and check the weight unit.",
+                     alternative: .originalWeight)
+            } else {
+                warnings.append("Remaining weight is more than the original weight.")
+            }
+        }
+
         /// Grams, or `nil` when blank or unreadable (the latter also records an error).
         mutating func weight(_ field: SpreadsheetField, of original: Grams? = nil) -> Grams? {
             let value = text(field)
@@ -265,7 +383,7 @@ public enum SpreadsheetImporter {
                 if ["full", "new", "sealed", "unopened"].contains(value.lowercased()) { return original }
                 if value.lowercased() == "empty" { return .zero }
             }
-            let unit = columnUnits[field] ?? mapping.weightUnit
+            let unit = unit(field)
             // A "Remaining (%)" column holds bare numbers that are still percentages.
             var written = value
             if percentFields.contains(field) && !written.hasSuffix("%") {
@@ -336,6 +454,7 @@ public enum SpreadsheetImporter {
         mutating func row(_ number: Int) -> ImportRow {
             var spool = Spool()
             spool.manufacturer = text(.manufacturer)
+            if spool.manufacturer.isEmpty { spool.manufacturer = mapping.defaultManufacturer }
             spool.productName = text(.productName)
             spool.colorName = text(.colorName)
 
@@ -344,11 +463,12 @@ public enum SpreadsheetImporter {
                 if !mapping.defaultMaterial.isEmpty {
                     material = mapping.defaultMaterial
                     warnings.append("No material given; using \(material).")
-                } else if let inferred = Self.inferMaterial(spool.productName) {
+                } else if let inferred = SpreadsheetImporter.inferMaterial(spool.productName) {
                     material = inferred
                     warnings.append("No material given; taken from the product name as \(material).")
                 } else {
-                    fail(.material, "No material given.", fix: "Type it here, such as PLA, or set a material for blank rows.")
+                    fail(.material, "No material given.",
+                         fix: "Type it here, such as PLA, or set a material for blank rows.", missing: true)
                 }
             }
             spool.material =
@@ -364,7 +484,9 @@ public enum SpreadsheetImporter {
             spool.colorHex = swatch ?? ValueParsing.colorHex(named: spool.colorName)
 
             var diameter = text(.diameter).lowercased()
-            if !diameter.isEmpty {
+            if diameter.isEmpty {
+                spool.diameterMM = mapping.defaultDiameterMM ?? spool.diameterMM
+            } else {
                 if diameter.hasSuffix("mm") { diameter.removeLast(2) }
                 if let value = ValueParsing.decimalText(diameter, groupsThousands: false).flatMap(Double.init),
                     value > 0, value < 10
@@ -379,6 +501,12 @@ public enum SpreadsheetImporter {
             if let original = weight(.originalWeight) {
                 if original <= .zero {
                     fail(.originalWeight, "Original weight must be more than zero.", fix: "Type the full spool size, such as 1000.")
+                } else if original.value > SpreadsheetImporter.maximumSpoolGrams {
+                    fail(.originalWeight, "\(original.formatted) is too heavy to be one spool.",
+                         fix: "Check the weight unit, or type the full size of one spool.")
+                } else if original.value < SpreadsheetImporter.minimumBareSpoolGrams && isAssumedGrams(.originalWeight) {
+                    fail(.originalWeight, "Full spool size “\(raw(.originalWeight))” has no unit and is too small.",
+                         fix: "Type the size with its unit, such as 1000 g or 1 kg.")
                 } else {
                     spool.originalNetWeight = original
                     if original < Grams(20) {
@@ -388,6 +516,7 @@ public enum SpreadsheetImporter {
                 }
             } else if errors.count == errorsBeforeOriginal {
                 spool.originalNetWeight = mapping.defaultOriginalWeight
+                assumedSize = true
                 let size = mapping.defaultOriginalWeight == Grams(1000) ? "1 kg" : mapping.defaultOriginalWeight.formatted
                 warnings.append("No original weight given; assuming \(size).")
             }
@@ -405,23 +534,28 @@ public enum SpreadsheetImporter {
             spool.emptySpoolWeight = reel ?? mapping.defaultEmptyWeight
             let original = spool.originalNetWeight
 
+            let isSizeSound = errors.count == errorsBeforeOriginal
             var remaining = original
             let errorsBeforeRemaining = errors.count
             let left = weight(.remainingWeight, of: original)
             let gross = weight(.grossWeight)
             let used = weight(.usedWeight, of: original)
+            if isSizeSound {
+                refuseSmallFraction(.remainingWeight, left, of: original)
+                refuseSmallFraction(.grossWeight, gross, of: original)
+                refuseSmallFraction(.usedWeight, used, of: original)
+            }
             if errors.count > errorsBeforeRemaining {
                 // Already reported; do not guess a replacement.
             } else if let left {
                 remaining = left
-                if left > original {
-                    warnings.append("Remaining weight is more than the original weight.")
-                }
+                if isSizeSound { checkAmount(.remainingWeight, left, of: original) }
             } else if let gross, let empty = spool.emptySpoolWeight {
                 if gross < empty {
                     fail(.grossWeight, "The weight with spool is less than the empty spool weight.", fix: "Correct one of the two weights.")
                 } else {
                     remaining = gross - empty
+                    if isSizeSound { checkAmount(.grossWeight, remaining, of: original) }
                 }
             } else if let used {
                 if gross != nil { warnings.append("Weight with spool ignored: the empty spool weight is missing.") }
@@ -433,7 +567,8 @@ public enum SpreadsheetImporter {
             } else if gross != nil {
                 // Calling a weighed spool full would be wrong; the reel weight is what is missing.
                 fail(.grossWeight, "This spool was weighed with its reel, but the empty reel weight is unknown.",
-                     fix: "Set a weight for empty reels, or type the amount left.")
+                     fix: "Go back and set a weight for empty reels, or type the amount left below.", missing: true,
+                     alternative: .remainingWeight)
             } else {
                 assumedFull = true
                 warnings.append("No remaining weight given; assuming the spool is full.")
@@ -465,6 +600,7 @@ public enum SpreadsheetImporter {
             spool.lastDriedDate = date(.lastDriedDate)
             spool.isArchived = ["yes", "true", "1", "archived"].contains(text(.archived).lowercased())
             spool.location = text(.location)
+            if spool.location.isEmpty { spool.location = mapping.defaultLocation }
             spool.supplier = text(.supplier)
             spool.productURL = text(.productURL)
             spool.lot = text(.lot)
@@ -500,17 +636,7 @@ public enum SpreadsheetImporter {
 
             return ImportRow(
                 id: number, spools: spools, errors: errors, warnings: warnings, isDuplicate: false, summary: summary,
-                problems: problems, assumedFull: assumedFull)
-        }
-
-        static func inferMaterial(_ product: String) -> String? {
-            let words = product.uppercased().replacingOccurrences(of: "PET-G", with: "PETG")
-                .split { !$0.isLetter && !$0.isNumber && $0 != "+" }.map(String.init)
-            for word in words {
-                if let preset = Material.presets.first(where: { $0.uppercased() == word }) { return preset }
-                if ["PA", "PA6", "PA12"].contains(word) { return "Nylon" }
-            }
-            return nil
+                problems: problems, assumedFull: assumedFull, assumedSize: assumedSize)
         }
     }
 }

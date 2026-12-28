@@ -19,7 +19,7 @@ struct OverviewView: View {
                         Button("Add Spool", systemImage: "plus") { model.sheet = .addSpool }
                             .buttonStyle(.borderedProminent)
                         Button("Import G-code…", systemImage: "square.and.arrow.down") { model.chooseSliceFiles() }
-                        Button("Record Print…", systemImage: "checkmark.circle") { model.sheet = .recordPrint }
+                        Button("Record Print…", systemImage: "checkmark.circle") { model.sheet = .recordPrint(nil) }
                     }
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 24, alignment: .top)], spacing: 20) {
                         Figure(label: "Active spools", value: "\(snapshot.activeSpoolCount)")
@@ -119,7 +119,7 @@ struct OverviewView: View {
                     model.show(execution: execution.id)
                 } label: {
                     HStack {
-                        Text(model.snapshot.job(execution.jobID)?.name ?? "Print").lineLimit(1)
+                        Text(model.snapshot.name(of: execution)).lineLimit(1)
                         Spacer()
                         Text(execution.state.title).foregroundStyle(.secondary)
                         Text((execution.finishedAt ?? execution.createdAt).formatted(.dateTime.month().day()))

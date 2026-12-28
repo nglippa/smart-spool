@@ -19,7 +19,7 @@ struct JobsView: View {
                     Text("Import a G-code or binary G-code file, or drag one onto this window.\nNothing is deducted until you confirm a print.")
                 } actions: {
                     Button("Import G-code…") { model.chooseSliceFiles() }.buttonStyle(.borderedProminent)
-                    Button("Record a Print by Hand…") { model.sheet = .recordPrint }
+                    Button("Record a Print by Hand…") { model.sheet = .recordPrint(nil) }
                 }
             } else {
                 HSplitView {
@@ -49,7 +49,7 @@ struct JobsView: View {
         .navigationTitle("Print Jobs")
         .toolbar {
             Button("Import G-code", systemImage: "square.and.arrow.down") { model.chooseSliceFiles() }
-            Button("Record Print", systemImage: "plus") { model.sheet = .recordPrint }
+            Button("Record Print", systemImage: "plus") { model.sheet = .recordPrint(nil) }
         }
     }
 }
@@ -61,7 +61,7 @@ struct ExecutionListRow: View {
     var body: some View {
         let job = model.snapshot.job(execution.jobID)
         VStack(alignment: .leading, spacing: 2) {
-            Text(job?.name ?? "Print").lineLimit(1)
+            Text(model.snapshot.name(of: execution)).lineLimit(1)
             HStack(spacing: 6) {
                 Text(execution.state.title)
                 if execution.number > 1 { Text("print \(execution.number)") }
@@ -86,7 +86,7 @@ struct JobDetail: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(job.name).font(.title2.weight(.semibold)).textSelection(.enabled)
+                        Text(model.snapshot.name(of: execution)).font(.title2.weight(.semibold)).textSelection(.enabled)
                         Text("\(execution.state.title) · added \(execution.createdAt.formatted(date: .abbreviated, time: .shortened))")
                             .foregroundStyle(.secondary)
                     }

@@ -2,7 +2,7 @@ import Foundation
 
 /// Why a row below the headings is not treated as a spool.
 public enum SkipReason: String, Sendable {
-    case total, repeatedHeading, sectionHeading, otherTable, aboveHeading
+    case total, repeatedHeading, sectionHeading, otherTable, aboveHeading, outsideRange, leftOut
 
     public var explanation: String {
         switch self {
@@ -11,6 +11,8 @@ public enum SkipReason: String, Sendable {
         case .sectionHeading: "Looks like a section heading."
         case .otherTable: "Looks like part of a second table."
         case .aboveHeading: "Is above the column headings."
+        case .outsideRange: "Is outside the data rows you chose."
+        case .leftOut: "You left this row out."
         }
     }
 }
@@ -30,7 +32,7 @@ public enum TableStructure {
     /// The heading row (even below titles), or -1 when the sheet starts straight with spools.
     public static func headerRow(of sheet: Sheet) -> Int {
         var best = (index: -1, score: 0.0)
-        for (index, row) in sheet.rows.prefix(30).enumerated() {
+        for (index, row) in sheet.rows.prefix(30).enumerated() where !isSpool(index, in: sheet) && !(holdsValue(row) && !namesAColumn(row)) {
             let score = headingScore(row)
             // The first row that reads as headings starts the table. A better-headed table further down
             // must not push the rows above it out of sight.
@@ -39,11 +41,45 @@ public enum TableStructure {
         }
         guard let first = sheet.rows.firstIndex(where: { row in row.contains { !isBlank($0) } }) else { return 0 }
         // A first line with numbers or a material in it is a spool, not a heading.
-        let looksLikeData = sheet.rows[first].contains { cell in
-            let value = cell.trimmingCharacters(in: .whitespaces)
-            return Double(value) != nil || Material.presets.contains { $0.caseInsensitiveCompare(value) == .orderedSame }
-        }
+        let looksLikeData = isSpool(first, in: sheet) || holdsValue(sheet.rows[first])
         return best.score > 0 ? best.index : looksLikeData ? -1 : first
+    }
+
+    /// A number, or a weight or price with its unit: something headings do not hold.
+    private static func holdsValue(_ row: [String]) -> Bool {
+        row.contains { !ColumnMatcher.Profile([clean($0)]).numbers.isEmpty }
+    }
+
+    /// "Brand" or "Material" itself, which no spool's cells say.
+    private static func namesAColumn(_ row: [String]) -> Bool {
+        row.contains { cell in
+            guard let best = ColumnMatcher.headerGuess(cell).first else { return false }
+            return best.score >= 0.9 && [.manufacturer, .material].contains(best.field)
+        }
+    }
+
+    /// A material or a known maker: column headings never hold these.
+    private static func namesFilament(_ row: [String]) -> Bool {
+        row.contains { cell in
+            let value = clean(cell)
+            return ColumnMatcher.manufacturers.contains(value)
+                || Material.presets.contains { $0.lowercased() == value }
+        }
+    }
+
+    /// A spool rather than headings: it names filament, or shares some (not all) of its cells with a
+    /// row below that does, the way "Dry Box" recurs down a location column.
+    private static func isSpool(_ index: Int, in sheet: Sheet) -> Bool {
+        let row = sheet.rows[index]
+        if namesFilament(row) { return true }
+        let cells = row.map(clean)
+        let filled = cells.count { !$0.isEmpty }
+        return sheet.rows.dropFirst(index + 1).prefix(5).contains { other in
+            guard namesFilament(other) else { return false }
+            let below = other.map(clean)
+            let shared = cells.indices.count { !cells[$0].isEmpty && $0 < below.count && below[$0] == cells[$0] }
+            return shared > 0 && shared < filled
+        }
     }
 
     /// The worksheet most likely to be the inventory.
@@ -65,9 +101,13 @@ public enum TableStructure {
     private static let identity: [SpreadsheetField] = [.manufacturer, .productName, .material, .colorName]
 
     static func isTotalLine(_ cells: [String]) -> Bool {
-        guard let cell = cells.first(where: { !isBlank($0) }) else { return false }
+        let filled = cells.filter { !isBlank($0) }
+        guard let cell = filled.first else { return false }
         let first = clean(cell).trimmingCharacters(in: CharacterSet(charactersIn: ": "))
-        return totalWords.contains(first) || first.hasPrefix("total ") || first.hasPrefix("total:")
+        if totalWords.contains(first) { return true }
+        // "Total spools: 12" sums up. "Total Filament" beside a material and a color is a maker.
+        guard first.hasPrefix("total ") || first.hasPrefix("total:") else { return false }
+        return filled.dropFirst().allSatisfy { !ColumnMatcher.Profile([$0]).numbers.isEmpty }
     }
 
     /// Rows that are not spools, by zero-based row index.
@@ -92,12 +132,18 @@ public enum TableStructure {
             let repeated = cells.indices.filter {
                 $0 < headings.count && !headings[$0].isEmpty && clean(cells[$0]) == headings[$0]
             }
-            if repeated.count >= 2 && repeated.count * 2 >= filled.count {
+            // Only a true copy of the headings. A spool that shares a brand and a color with the row above
+            // is still a spool.
+            if repeated.count >= 2 && repeated.count == filled.count
+                && repeated.count == headings.count(where: { !$0.isEmpty }) && !holdsValue(cells)
+            {
                 result[index] = .repeatedHeading
                 continue
             }
             // Three or more clear headings lower down start a different table.
-            if filled.count(where: { (ColumnMatcher.headerGuess($0).first?.score ?? 0) >= 0.9 }) >= 3 {
+            if !namesFilament(cells)
+                && filled.count(where: { (ColumnMatcher.headerGuess($0).first?.score ?? 0) >= 0.9 }) >= 3
+            {
                 inOtherTable = true
             }
             if inOtherTable {

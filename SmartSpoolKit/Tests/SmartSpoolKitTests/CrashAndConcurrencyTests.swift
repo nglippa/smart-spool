@@ -53,6 +53,12 @@ private func requireConsistent(_ url: URL, _ context: Comment) async throws {
         // Interrupted between steps, a print may be unrecorded, but never half recorded.
         try #require(open.count == (execution.state.isFinished ? 3 : 0), context)
     }
+    for execution in snapshot.deletedExecutions {
+        let open = snapshot.ledger.filter {
+            $0.executionID == execution.id && $0.kind.isConsumption && !reversed.contains($0.id)
+        }
+        try #require(open.isEmpty, context)
+    }
     for batch in snapshot.importBatches {
         try #require(snapshot.spools.filter { $0.importBatchID == batch.id }.count == batch.spoolCount, context)
     }
@@ -71,7 +77,8 @@ private func requireConsistent(_ url: URL, _ context: Comment) async throws {
             try await killDuring(
                 [url.path, "work"], after: .milliseconds(Int.random(in: 1...60, using: &random)))
             try await requireConsistent(url, "round \(round)")
-            finished = try await InventoryStore(url: url).snapshot().executions.filter(\.state.isFinished).count
+            let snapshot = try await InventoryStore(url: url).snapshot()
+            finished = (snapshot.executions + snapshot.deletedExecutions).filter(\.state.isFinished).count
         }
         #expect(finished > 40, "the harness must have done real work between kills")
     }

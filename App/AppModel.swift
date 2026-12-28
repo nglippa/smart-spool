@@ -38,7 +38,9 @@ enum AppSheet: Identifiable {
     case duplicateSpool(Spool)
     case weigh(Spool)
     case adjust(Spool)
-    case recordPrint
+    /// The spool to start with, when the sheet is opened from one.
+    case recordPrint(UUID?)
+    case correctPrint(UUID, CorrectionMode)
     /// A print the printer reported that has no job yet.
     case recordReport(PrinterSuggestion, ExecutionState)
     case finish(PrintExecution, ExecutionState)
@@ -53,7 +55,8 @@ enum AppSheet: Identifiable {
         case .duplicateSpool(let spool): "duplicate-\(spool.id)"
         case .weigh(let spool): "weigh-\(spool.id)"
         case .adjust(let spool): "adjust-\(spool.id)"
-        case .recordPrint: "record"
+        case .recordPrint(let spool): "record-\(spool?.uuidString ?? "")"
+        case .correctPrint(let id, let mode): "correct-\(id)-\(mode.rawValue)"
         case .recordReport(let report, let outcome): "record-\(report.id)-\(outcome.rawValue)"
         case .finish(let execution, let state): "finish-\(execution.id)-\(state.rawValue)"
         case .labels: "labels"
@@ -92,7 +95,14 @@ final class AppModel {
     private(set) var health = DatabaseHealth.fine
 
     var section: SidebarItem = .overview
-    var selectedSpoolID: UUID?
+    var selectedSpoolIDs: Set<UUID> = []
+    /// The one selected spool; `nil` when none or several are.
+    var selectedSpoolID: UUID? {
+        get { selectedSpoolIDs.count == 1 ? selectedSpoolIDs.first : nil }
+        set { selectedSpoolIDs = newValue.map { [$0] } ?? [] }
+    }
+    /// Print History shows only this spool's prints.
+    var historySpoolID: UUID?
     var selectedExecutionID: UUID?
     var sheet: AppSheet?
     var alert: String?
@@ -197,6 +207,9 @@ final class AppModel {
                 case .damaged: "The inventory file is damaged."
                 case .missing: "The inventory file is missing, but SmartSpool has been used on this Mac before."
                 case .newer: "It was saved by a newer version of SmartSpool. Update the app to open it."
+                case .upgradeFailed:
+                    "It could not be upgraded for this version. Check that the disk has free space, "
+                        + "or install the version of SmartSpool you had before to keep using it."
                 }
             if fatalMessage != nil { return }
         }
@@ -282,6 +295,18 @@ final class AppModel {
     func show(spool id: UUID) {
         section = .library
         selectedSpoolID = id
+    }
+
+    func showHistory(of spool: UUID) {
+        historySpoolID = spool
+        selectedExecutionID = nil
+        section = .history
+    }
+
+    func setArchived(_ archived: Bool, spools: [UUID]) {
+        run { store in
+            for id in spools { try await store.setArchived(archived, spoolID: id) }
+        }
     }
 
     func show(execution id: UUID) {

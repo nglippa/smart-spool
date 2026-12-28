@@ -439,7 +439,8 @@ import Testing
     }
 
     @Test func spoolWeightIsReadOnlyWhenItsMeaningIsClear() {
-        #expect(columns(["Brand", "Spool Weight"], ["X", "750"])[.originalWeight] == 1)
+        // Alone, even a roll-sized number could be what is left, so it is asked about.
+        #expect(columns(["Brand", "Spool Weight"], ["X", "750"])[.originalWeight] == nil)
         let both = columns(["Brand", "Net Weight", "Spool Weight"], ["X", "1000", "200"])
         #expect(both[.originalWeight] == 1 && both[.emptyWeight] == 2)
         let unclear = columns(["Brand", "Spool Weight"], ["X", "200"])

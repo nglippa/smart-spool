@@ -64,7 +64,7 @@ struct SpoolInspector: View {
         Button("Adjust…") { model.sheet = .adjust(spool) }
         Button("Edit…") { model.sheet = .editSpool(spool) }
         // Icon only, so all four fit on one row at the inspector's usual width.
-        Menu("More", systemImage: "ellipsis") { SpoolMenu(spool: spool) }.labelStyle(.iconOnly).fixedSize()
+        Menu("More", systemImage: "ellipsis") { SpoolMenu(spools: [spool]) }.labelStyle(.iconOnly).fixedSize()
     }
 
     private var details: some View {

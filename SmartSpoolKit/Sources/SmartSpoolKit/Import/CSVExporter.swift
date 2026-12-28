@@ -1,15 +1,15 @@
 import Foundation
 
 public enum CSVExporter {
+    static let inventoryHeadings = [
+        "Code", "Manufacturer", "Product", "Material", "Color", "Color Hex", "Diameter (mm)",
+        "Original Weight (g)", "Remaining Weight (g)", "Empty Spool Weight (g)", "Price", "Currency",
+        "Purchase Date", "Opened Date", "Location", "Supplier", "Product URL", "Lot",
+        "Nozzle Temperature", "Bed Temperature", "Notes", "Last Dried", "Archived",
+    ]
+
     public static func inventory(_ snapshot: LibrarySnapshot) -> String {
-        var rows = [
-            [
-                "Code", "Manufacturer", "Product", "Material", "Color", "Color Hex", "Diameter (mm)",
-                "Original Weight (g)", "Remaining Weight (g)", "Empty Spool Weight (g)", "Price", "Currency",
-                "Purchase Date", "Opened Date", "Location", "Supplier", "Product URL", "Lot",
-                "Nozzle Temperature", "Bed Temperature", "Notes", "Last Dried", "Archived",
-            ]
-        ]
+        var rows = [inventoryHeadings]
         for spool in snapshot.spools where !spool.isVoided {
             rows.append([
                 spool.code, spool.manufacturer, spool.productName, spool.material, spool.colorName, spool.colorHex,
@@ -32,18 +32,17 @@ public enum CSVExporter {
             ]
         ]
         let spools = Dictionary(snapshot.spools.map { ($0.id, $0) }) { first, _ in first }
-        let executions = Dictionary(snapshot.executions.map { ($0.id, $0) }) { first, _ in first }
-        let jobs = Dictionary(snapshot.jobs.map { ($0.id, $0) }) { first, _ in first }
+        let executions = Dictionary((snapshot.executions + snapshot.deletedExecutions).map { ($0.id, $0) }) { first, _ in first }
         let reversed = snapshot.reversedEntryIDs
         let calendar = ValueParsing.calendar
         for entry in snapshot.ledger {
             let spool = spools[entry.spoolID]
             let time = calendar.dateComponents([.hour, .minute], from: entry.date)
-            let job = entry.executionID.flatMap { executions[$0] }.flatMap { jobs[$0.jobID] }
+            let print = entry.executionID.flatMap { executions[$0] }
             rows.append([
                 ValueParsing.isoDay(entry.date) + String(format: " %02d:%02d", time.hour ?? 0, time.minute ?? 0),
                 spool?.code ?? "", spool?.displayName ?? "", entry.kind.title, grams(entry.delta), entry.basis.title,
-                job?.name ?? "", entry.grossWeight.map(grams) ?? "", entry.note,
+                print.map(snapshot.name) ?? "", entry.grossWeight.map(grams) ?? "", entry.note,
                 reversed.contains(entry.id) ? "Yes" : "",
             ])
         }

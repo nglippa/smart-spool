@@ -3,6 +3,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(AppUpdater.self) private var updater
     @State private var threshold = ""
     @State private var currency = ""
     @State private var integrationEnabled = true
@@ -51,10 +52,18 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section("Updates") {
+                Toggle(
+                    "Check for updates automatically",
+                    isOn: Binding(get: { updater.automaticallyChecks }, set: { updater.setAutomaticallyChecks($0) })
+                )
+                .disabled(!updater.isRunning)
+                .accessibilityIdentifier("settings.automaticUpdates")
+            }
             Section("About") {
                 LabeledContent("SmartSpool", value: version)
                 Text("Every spool. Every print. Every gram. By Lippa Labs.")
-                Text("No account, analytics or cloud. Uses only Apple system frameworks and SQLite (public domain); there are no third-party packages.")
+                Text("No account, analytics or cloud. Update checks download from GitHub. Uses Apple system frameworks, SQLite (public domain) and Sparkle (MIT license).")
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

@@ -40,5 +40,7 @@ enum Schema {
         """,
         // 3: no table change. Marks that the ledger may hold kinds older versions cannot read.
         "SELECT 1",
+        // 4: no table change. Older versions would show deleted prints as finished ones.
+        "SELECT 1",
     ]
 }

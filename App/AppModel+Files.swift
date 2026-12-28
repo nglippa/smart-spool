@@ -6,12 +6,16 @@ extension AppModel {
     static let sliceExtensions = ["gcode", "gco", "g", "bgcode", "3mf", "pp"]
     static let spreadsheetExtensions = ["csv", "tsv", "txt", "xlsx", "xls", "numbers", "ods", "gsheet"]
 
-    func chooseSliceFiles() {
+    func chooseSliceFiles(for spool: UUID? = nil) {
         let panel = NSOpenPanel()
         panel.message = "Choose G-code or sliced .3mf files exported from your slicer."
         panel.allowsMultipleSelection = true
         guard panel.runModal() == .OK else { return }
-        openFiles(panel.urls)
+        if let spool {
+            Task { await importSlices(panel.urls, for: spool) }
+        } else {
+            openFiles(panel.urls)
+        }
     }
 
     /// Opens the import window at its first step.
@@ -44,11 +48,13 @@ extension AppModel {
         Task { await importSlices(slices) }
     }
 
-    func importSlices(_ urls: [URL]) async {
+    /// `spool` is chosen in advance for files that use a single tool.
+    func importSlices(_ urls: [URL], for spool: UUID? = nil) async {
         guard let store else { return }
         var problems: [String] = []
         var added: UUID?
         var duplicates: [String] = []
+        var unassigned: [String] = []
         for url in urls {
             do {
                 // Large files are read away from the main thread.
@@ -56,6 +62,16 @@ extension AppModel {
                 let result = try await store.addJob(slice.job(source: .file))
                 if let execution = result.execution {
                     added = execution.id
+                    if let spool {
+                        let used = result.job.metadata.tools.filter { ($0.grams ?? Grams(1)) > .zero }
+                        // With several tools it would be a guess which one this spool feeds.
+                        if used.count <= 1 {
+                            try await store.assign(
+                                [ToolAssignment(tool: used.first?.tool ?? 0, spoolID: spool)], to: execution.id)
+                        } else {
+                            unassigned.append(result.job.name)
+                        }
+                    }
                 } else {
                     duplicates.append(result.job.name)
                 }
@@ -70,6 +86,9 @@ extension AppModel {
         }
         if !duplicates.isEmpty {
             notice = "Already imported: \(duplicates.joined(separator: ", ")). To print it again, use Print Again in Print History."
+        }
+        if !unassigned.isEmpty {
+            notice = "\(unassigned.joined(separator: ", ")) uses more than one tool, so choose the spool for each."
         }
         if !problems.isEmpty { alert = problems.joined(separator: "\n") }
     }

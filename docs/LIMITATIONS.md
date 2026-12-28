@@ -65,10 +65,23 @@ before that, SmartSpool asks when the print finished. Answer honestly and the to
 ## Your data
 
 - It is only on this Mac: no phone app, no cloud, no sync between computers.
+- Updates work only when SmartSpool is in Applications (or another folder you can write to). Run from the
+  disk image or straight from Downloads, it does not say so on its own; **Check for Updates…** does.
+- Once a day it downloads the list of versions from GitHub, and the new version when you accept one. Nothing
+  about you or your spools is sent. **Settings ▸ Updates** turns this off.
+- Once 1.2.0 has opened your inventory, 1.1.0 and 1.0.0 refuse to open it. Going back means restoring the
+  `SmartSpool-before-upgrade-v3-<date>` copy, which loses everything recorded since the update.
+- Updating keeps the inventory. Because this build is not signed by Apple, macOS may ask again to open it,
+  and may ask before it reads a saved printer password. Neither was tried on a second Mac.
+- A corrected or deleted print keeps its earlier entries in the spool's history. After a print is corrected,
+  a weighing made before that correction can no longer be reversed; weigh again instead.
 - Restoring a backup loses everything recorded after that backup was made. Weigh the spools you have used
   since, to bring the numbers back in line.
 - If the database is damaged, SmartSpool offers a restore and keeps the damaged files. The newest changes
   in a damaged file may be unrecoverable.
+- An older inventory that is damaged may not open in 1.2.0, even with **Open Anyway**: 1.2.0 does not upgrade
+  data it cannot first copy and check. The file is left as it was; export from the version you had, or restore
+  a backup.
 
 ## Spreadsheet import
 
@@ -76,10 +89,23 @@ before that, SmartSpool asks when the print finished. Answer honestly and the to
   files must be exported first. Zip64 `.xlsx` is rejected.
 - Column headings are recognised in English. Any column can still be matched by hand.
 - Matching uses fixed rules, so it can be wrong. Check the column and preview steps.
-- One table is imported at a time. A second table beside or below the first is not imported.
+- A sheet with a column group per spool is read as spools, but its prints become text in each spool's notes:
+  they are not in Print History and cannot be edited or counted in statistics. The length column is ignored.
+  Importing such a sheet again later does not update the amounts of spools already in SmartSpool.
+- One table is imported at a time, from one worksheet. A second table beside or below the first, merged
+  cells, headings spread over two rows and formulas pulling from other sheets are not supported.
+- Pasting brings values only, one range at a time. A quoted cell containing a tab is split. macOS may ask
+  before SmartSpool reads the clipboard.
+- A first row with no numbers, an unfamiliar material and no amounts can still be mistaken for headings.
+  Check "Column headings are on".
+- A column headed only "Weight", "Grams" or "Amount" is always asked about. "Full Weight", "Total Weight"
+  and "Spool Weight" can be suggested as the full spool size. Check them.
+- A row that leaves more than a fifth (and 50 g) over the full size, a spool over 25 kg, or a figure under
+  10 with a fraction and no unit in a column of grams, is stopped until you correct it.
 - Only cell values are read. Colour, strikethrough and other formatting mean nothing, and hidden rows are
   imported like any other.
 - A formula is read as the result the spreadsheet last saved.
 - A lone `1.234` in a price column is read as a decimal. A weight of `2.345` typed as text in a CSV is read
-  as 2345 g, with a warning.
-- Saved column choices are offered only when the headings are exactly the same.
+  as 2345 g, with a warning. A weight of `1,000` is read as a thousand unless the sheet writes decimals
+  with commas.
+- Saved choices need column headings and do not remember rows you left out one by one.

@@ -104,6 +104,8 @@ import Testing
         let mapping = SpreadsheetImporter.guess(sheet, currency: "EUR")
         var withMaterial = mapping
         withMaterial.defaultMaterial = "PLA"
+        // A column headed only "Weight" is the user's to answer.
+        withMaterial.columns[.originalWeight] = 1
         let row = SpreadsheetImporter.preview(sheet, mapping: withMaterial, existing: []).first
         #expect(row?.spools.first?.spool.originalNetWeight == Grams(2500))
         #expect(row?.spools.first?.remaining == Grams(1250))

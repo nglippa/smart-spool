@@ -13,7 +13,7 @@ private struct HistoryRow: Identifiable {
 }
 
 struct HistoryView: View {
-    private enum Tab: String { case prints, activity }
+    private enum Tab: String { case prints, deleted, activity }
 
     @Environment(AppModel.self) private var model
     @State private var tab = Tab.prints
@@ -25,8 +25,11 @@ struct HistoryView: View {
         let snapshot = model.snapshot
         let consumption = Dictionary(grouping: snapshot.consumption(), by: \.executionID)
         return snapshot.executions.filter(\.state.isFinished).compactMap { execution in
-            let name = snapshot.job(execution.jobID)?.name ?? "Print"
+            let name = snapshot.name(of: execution)
             if !search.isEmpty && !name.localizedCaseInsensitiveContains(search) { return nil }
+            if let spool = model.historySpoolID, !execution.assignments.contains(where: { $0.spoolID == spool }) {
+                return nil
+            }
             let entries = consumption[execution.id] ?? []
             return HistoryRow(
                 id: execution.id, execution: execution, name: name,
@@ -40,9 +43,16 @@ struct HistoryView: View {
     var body: some View {
         @Bindable var model = model
         let rows = rows
-        Group {
+        VStack(spacing: 0) {
+            if let spool = model.snapshot.spool(model.historySpoolID), tab == .prints {
+                Banner(symbol: "line.3.horizontal.decrease.circle", text: "Prints using \(spool.displayName) (\(spool.code))") {
+                    model.historySpoolID = nil
+                }
+            }
             if tab == .activity {
                 activity
+            } else if tab == .deleted {
+                deleted
             } else if rows.isEmpty {
                 ContentUnavailableView(
                     search.isEmpty ? "No finished prints yet" : "No matching prints",
@@ -68,8 +78,12 @@ struct HistoryView: View {
                     }
                     .width(min: 80, ideal: 100)
                 }
+                .onDeleteCommand {
+                    if let id = model.selectedExecutionID { model.sheet = .correctPrint(id, .delete) }
+                }
                 .contextMenu(forSelectionType: UUID.self) { ids in
                     if let row = rows.first(where: { ids.contains($0.id) }) {
+                        Button("Edit Print…") { model.sheet = .correctPrint(row.id, .edit) }
                         Button("Print Again") {
                             let jobID = row.execution.jobID
                             Task {
@@ -80,19 +94,29 @@ struct HistoryView: View {
                             }
                         }
                         Button("Undo and Reopen…") { reopening = row.execution }
+                        Divider()
+                        Button("Delete Print…") { model.sheet = .correctPrint(row.id, .delete) }
                     }
+                } primaryAction: { ids in
+                    if let id = ids.first { model.sheet = .correctPrint(id, .edit) }
                 }
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .navigationTitle("Print History")
         .searchable(text: $search, prompt: "Search prints")
         .toolbar {
             Picker("Show", selection: $tab) {
                 Text("Prints").tag(Tab.prints)
+                Text("Deleted").tag(Tab.deleted)
                 Text("All Inventory Activity").tag(Tab.activity)
             }
             .pickerStyle(.segmented)
             if tab == .prints, let row = rows.first(where: { $0.id == model.selectedExecutionID }) {
+                Button("Edit", systemImage: "pencil") { model.sheet = .correctPrint(row.id, .edit) }
+                    .help("Correct this print")
+                Button("Delete", systemImage: "trash") { model.sheet = .correctPrint(row.id, .delete) }
+                    .help("Delete this print and return its filament")
                 Button("Print Again", systemImage: "repeat") {
                     let jobID = row.execution.jobID
                     Task {
@@ -116,6 +140,33 @@ struct HistoryView: View {
             }
         } message: { _ in
             Text("The deduction is reversed with new entries and the original stays in the history. A spool weighed since keeps its weighed amount.")
+        }
+    }
+
+    @ViewBuilder private var deleted: some View {
+        let snapshot = model.snapshot
+        let prints = snapshot.deletedExecutions
+            .filter { search.isEmpty || snapshot.name(of: $0).localizedCaseInsensitiveContains(search) }
+            .sorted { ($0.deletedAt ?? .distantPast) > ($1.deletedAt ?? .distantPast) }
+        if prints.isEmpty {
+            ContentUnavailableView(
+                "No deleted prints", systemImage: "trash",
+                description: Text("A deleted print stays here so you can restore it."))
+        } else {
+            List(prints) { execution in
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(snapshot.name(of: execution))
+                        Text(
+                            "Deleted \((execution.deletedAt ?? Date()).formatted(date: .abbreviated, time: .shortened))"
+                                + " · used \((execution.removedUses ?? []).map(\.grams).total().formatted)"
+                        )
+                        .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Button("Restore…") { model.sheet = .correctPrint(execution.id, .restore) }
+                }
+            }
         }
     }
 

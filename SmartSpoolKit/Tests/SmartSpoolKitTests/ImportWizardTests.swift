@@ -49,11 +49,12 @@ private func analysis(_ header: [String], _ rows: [[String]]) -> [ColumnAnalysis
     }
 
     @Test func rollSizedWeightsAreTheFullSpoolOnlyWhenNothingElseFits() {
-        let full = analysis(["Brand", "Weight"], [["A", "1000"], ["B", "750"]])[1]
-        #expect(full.field == .originalWeight && full.confidence == .suggested)
+        // Full-looking values could still be what is left, so they are asked about.
+        #expect(analysis(["Brand", "Weight"], [["A", "1000"], ["B", "750"]])[1].confidence == .ambiguous)
         // 500, 200 and 100 are roll sizes too, but could just as well be what is left.
         #expect(analysis(["Brand", "Weight"], [["A", "500"], ["B", "200"]])[1].confidence == .ambiguous)
-        let both = analysis(["Weight", "Weight Left"], [["1000", "200"], ["200", "100"]])
+        #expect(analysis(["Weight", "Weight Left"], [["1000", "200"], ["200", "100"]])[0].confidence == .ambiguous)
+        let both = analysis(["Full Weight", "Weight Left"], [["1000", "200"], ["200", "100"]])
         #expect(both[0].field == .originalWeight && both[1].field == .remainingWeight)
     }
 
@@ -101,6 +102,9 @@ private func analysis(_ header: [String], _ rows: [[String]]) -> [ColumnAnalysis
         wizard.confirmUnit(.grams)
         let rows = wizard.preview(existing: [])
         #expect(rows.flatMap(\.spools).map(\.remaining) == [Grams(640), Grams(312)])
+        // Nothing says how big these spools were, so the assumed size is confirmed.
+        #expect(wizard.importBlockers(rows) == [.unacknowledgedSpoolSize(2)])
+        wizard.acknowledgedSpoolSize = true
         #expect(wizard.importBlockers(rows).isEmpty)
     }
 
@@ -187,8 +191,11 @@ private func analysis(_ header: [String], _ rows: [[String]]) -> [ColumnAnalysis
     @Test func fullAndInvalidRowsNeedTicksThatLapseOnChange() throws {
         var wizard = try session("Brand,Material,Amount Left (g)\nA,PLA,\nB,PLA,lots\nC,PLA,500\n")
         var rows = wizard.preview(existing: [])
-        #expect(wizard.importBlockers(rows) == [.unacknowledgedFullSpools(1), .unacknowledgedInvalidRows(1)])
+        #expect(
+            wizard.importBlockers(rows)
+                == [.unacknowledgedFullSpools(1), .unacknowledgedSpoolSize(2), .unacknowledgedInvalidRows(1)])
         wizard.acknowledgedFullSpools = true
+        wizard.acknowledgedSpoolSize = true
         wizard.acknowledgedInvalidRows = true
         #expect(wizard.importBlockers(rows).isEmpty)
         wizard.defaultOriginalWeight = Grams(750)
@@ -308,7 +315,7 @@ private func analysis(_ header: [String], _ rows: [[String]]) -> [ColumnAnalysis
 @Suite struct ImportProfileTests {
     private let csv = "Brand,Material,Weight\nA,PLA,640\n"
 
-    @Test func savedAnswersApplyOnlyToTheSameHeadings() throws {
+    @Test func savedAnswersApplyOnlyWhereTheirHeadingsAre() throws {
         var first = try session(csv)
         first.choose(.remainingWeight, for: 2)
         first.confirmUnit(.grams)
@@ -325,7 +332,7 @@ private func analysis(_ header: [String], _ rows: [[String]]) -> [ColumnAnalysis
         #expect(applied)
         #expect(again.field(of: 2) == .remainingWeight && !again.unitNeedsConfirmation)
 
-        var changed = try session("Brand,Material,Price,Weight\nA,PLA,20,640\n")
+        var changed = try session("Brand,Material,Price,Amount\nA,PLA,20,640\n")
         let wronglyApplied = changed.apply(saved)
         #expect(!changed.matches(saved) && !wronglyApplied)
     }

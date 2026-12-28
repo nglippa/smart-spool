@@ -43,6 +43,14 @@ while true {
             try await store.reopen(execution.id)
             try await store.finish(execution.id, as: .failed, consumption: use)
         }
+        // Correct, delete and sometimes restore it: each must be all or nothing too.
+        if Bool.random(), var change = try await store.snapshot().revision(of: execution.id) {
+            change.uses[1].grams = Grams(2)
+            for step in [PrintChange.edit(change), .delete] + (Bool.random() ? [.restore] : []) {
+                let preview = try await store.previewCorrection(step, of: execution.id)
+                try await store.applyCorrection(step, of: execution.id, expecting: preview)
+            }
+        }
     }
     var batch: [NewSpool] = []
     for _ in 0..<5 {

@@ -132,6 +132,13 @@ public enum Basis: String, Codable, Sendable, CaseIterable {
     /// Typed in by the user without a scale.
     case declared
 
+    /// What an amount in a print being edited rests on. The scale tick is taken at its word, and an
+    /// amount nobody touched otherwise keeps what it was recorded as.
+    public static func forEditedAmount(measuredTicked: Bool, untouched: Bool, recorded: Basis) -> Basis {
+        if measuredTicked { return .measured }
+        return untouched && recorded != .measured ? recorded : .declared
+    }
+
     public var title: String {
         switch self {
         case .estimated: "Estimated"
@@ -309,8 +316,14 @@ public struct PrintExecution: Identifiable, Hashable, Codable, Sendable {
     /// The printer's number for the print, used to avoid confusing two different prints.
     public var printerJobID: Int?
     public var note: String
-    /// Incremented each time a finished execution is reopened.
+    /// Incremented each time a finished execution is reopened or corrected.
     public var revision: Int
+    /// Set when corrected to differ from the job, which other prints of the same file share.
+    public var nameOverride: String?
+    public var secondsOverride: Int?
+    /// Set while the user has deleted this print. `removedUses` is what restoring it takes again.
+    public var deletedAt: Date?
+    public var removedUses: [RemovedUse]?
 
     public init(
         id: UUID = UUID(), jobID: UUID, number: Int = 1, state: ExecutionState = .imported,
@@ -335,6 +348,18 @@ public struct PrintExecution: Identifiable, Hashable, Codable, Sendable {
     public func spoolID(forTool tool: Int) -> UUID? {
         assignments.first { $0.tool == tool }?.spoolID
     }
+}
+
+/// What a deleted print had used with one tool.
+public struct RemovedUse: Hashable, Codable, Sendable {
+    public var tool: Int
+    public var spoolID: UUID
+    public var grams: Grams
+    public var basis: Basis
+    /// Whether a count already allowed for it, so restoring must not take it again.
+    public var covered: Bool
+    /// The count that allowed for it, which may be undone while the print is deleted.
+    public var countID: UUID?
 }
 
 /// Confirmed filament use for one tool when finishing an execution.
@@ -430,6 +455,7 @@ public enum InventoryError: LocalizedError, Equatable {
     case alreadyReversed
     case database(String)
     case incompatibleDatabase(String)
+    case upgradeFailed(String)
 
     public var errorDescription: String? {
         switch self {
@@ -442,6 +468,9 @@ public enum InventoryError: LocalizedError, Equatable {
         case .alreadyReversed: "That entry has already been reversed."
         case .database(let message): "The inventory database reported an error: \(message)"
         case .incompatibleDatabase(let message): message
+        case .upgradeFailed(let message):
+            "Your inventory could not be upgraded for this version of SmartSpool. Nothing was changed, so the "
+                + "version you had before can still open it. (\(message))"
         }
     }
 }

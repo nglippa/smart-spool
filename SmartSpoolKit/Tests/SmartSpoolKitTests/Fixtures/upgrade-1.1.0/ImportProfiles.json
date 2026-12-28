@@ -1,0 +1,12 @@
+[
+  {
+    "columns" : [ "manufacturer", "material", "colorName", "remainingWeight" ],
+    "currency" : "USD",
+    "dayFirst" : false,
+    "defaultMaterial" : "PLA",
+    "defaultOriginalGrams" : 1000,
+    "headings" : [ "Brand", "Plastic", "Colour", "Amount Left" ],
+    "name" : "My filament sheet",
+    "weightUnit" : "grams"
+  }
+]

@@ -8,6 +8,8 @@ public struct LibrarySnapshot: Codable, Sendable, Hashable {
     public var ledger: [LedgerEntry] = []
     public var jobs: [PrintJob] = []
     public var executions: [PrintExecution] = []
+    /// Prints the user deleted, kept so they can be restored. Not part of `executions`.
+    public var deletedExecutions: [PrintExecution] = []
     public var printers: [Printer] = []
     public var importBatches: [ImportBatch] = []
     public var settings = AppSettings()
@@ -22,6 +24,14 @@ public struct LibrarySnapshot: Codable, Sendable, Hashable {
     public var reversedEntryIDs: Set<UUID> { Set(ledger.compactMap(\.reversesID)) }
 }
 
+/// Only tests set these, to watch an upgrade or to spoil its safety copy.
+struct UpgradeHooks: Sendable {
+    /// The copy has been written and is about to be checked.
+    var copyWritten: @Sendable (URL) throws -> Void = { _ in }
+    /// The next thing to run is the first migration statement.
+    var willMigrate: @Sendable () throws -> Void = {}
+}
+
 /// The only writer of inventory data. Every mutation is a single SQLite transaction.
 public actor InventoryStore {
     let database: SQLiteDatabase
@@ -29,6 +39,11 @@ public actor InventoryStore {
 
     /// Pass `nil` for a throwaway in-memory store (tests, demo mode).
     public init(url: URL?) throws {
+        try self.init(url: url, migrations: Schema.migrations)
+    }
+
+    /// `migrations` and `hooks` are replaced only by tests, to make an upgrade fail.
+    init(url: URL?, migrations: [String], hooks: UpgradeHooks = UpgradeHooks()) throws {
         self.url = url
         if let url {
             try FileManager.default.createDirectory(
@@ -39,7 +54,7 @@ public actor InventoryStore {
         var attempt = 0
         while true {
             do {
-                try Self.prepare(database, url: url)
+                try Self.prepare(database, url: url, migrations: migrations, hooks: hooks)
                 return
             } catch InventoryError.database(let message) where message.contains("locked") && attempt < 100 {
                 attempt += 1
@@ -48,7 +63,9 @@ public actor InventoryStore {
         }
     }
 
-    private static func prepare(_ database: SQLiteDatabase, url: URL?) throws {
+    private static func prepare(
+        _ database: SQLiteDatabase, url: URL?, migrations: [String], hooks: UpgradeHooks
+    ) throws {
         // One statement, so another copy creating the database cannot be seen half done.
         let identity = try database.query(
             """
@@ -62,30 +79,91 @@ public actor InventoryStore {
         if applicationID != Schema.applicationID && (applicationID != 0 || tables != 0) {
             throw InventoryError.incompatibleDatabase("That file is not a SmartSpool database.")
         }
-        if version > Schema.migrations.count {
+        if version > migrations.count {
             throw InventoryError.incompatibleDatabase(
                 "This data was saved by a newer version of SmartSpool. Update the app to open it.")
         }
 
         try database.execute("PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;")
-        guard version < Schema.migrations.count else { return }
+        guard version < migrations.count else { return }
 
-        // Keep a copy of existing data before changing its shape.
-        if version > 0, let url {
-            let copy = url.deletingLastPathComponent()
-                .appendingPathComponent("SmartSpool-before-upgrade-v\(version).smartspool")
-            if !FileManager.default.fileExists(atPath: copy.path) {
-                try database.query("VACUUM INTO ?", [.text(copy.path)])
+        var copy: URL?
+        do {
+            try database.transaction {
+                // Read again under the write lock: another copy may have upgraded it meanwhile.
+                let version = try database.scalar("PRAGMA user_version").int ?? 0
+                guard version < migrations.count else { return }
+                // Keep a copy of existing data before changing its shape. Made while holding the write
+                // lock, so nothing can be recorded between the copy and the change.
+                if version > 0, let url {
+                    copy = try copyBeforeUpgrade(database, at: url, version: version, hooks: hooks)
+                }
+                try hooks.willMigrate()
+                for migration in migrations.dropFirst(Int(version)) {
+                    try database.execute(migration)
+                }
+                try database.execute(
+                    "PRAGMA application_id = \(Schema.applicationID); PRAGMA user_version = \(migrations.count);")
             }
+        } catch InventoryError.database(let message) where version > 0 {
+            guard message.contains("locked") else { throw InventoryError.upgradeFailed(message) }
+            // Nothing was changed, and the next attempt makes its own copy.
+            if let copy { try? FileManager.default.removeItem(at: copy) }
+            throw InventoryError.database(message)
         }
-        try database.transaction {
-            // Read again under the write lock: another copy may have upgraded it meanwhile.
-            let version = try database.scalar("PRAGMA user_version").int ?? 0
-            for migration in Schema.migrations.dropFirst(Int(version)) {
-                try database.execute(migration)
-            }
-            try database.execute(
-                "PRAGMA application_id = \(Schema.applicationID); PRAGMA user_version = \(Schema.migrations.count);")
+    }
+
+    /// A timestamped copy beside the database, never over an earlier one. It gets its name only after it has
+    /// been written in full and checked against the data it was made from.
+    private static func copyBeforeUpgrade(
+        _ database: SQLiteDatabase, at url: URL, version: Int64, hooks: UpgradeHooks
+    ) throws -> URL {
+        let manager = FileManager.default
+        let directory = url.deletingLastPathComponent()
+        let stamp = timestamp(Date()).replacingOccurrences(of: "_", with: "-")
+        let name = "SmartSpool-before-upgrade-v\(version)-\(stamp)"
+        var copy = directory.appendingPathComponent("\(name).\(backupExtension)")
+        if manager.fileExists(atPath: copy.path) {
+            copy = directory.appendingPathComponent("\(name)-\(UUID().uuidString.prefix(4)).\(backupExtension)")
+        }
+        let temporary = directory.appendingPathComponent(".\(UUID().uuidString).partial")
+        defer {
+            for suffix in ["", "-wal", "-shm"] { try? manager.removeItem(atPath: temporary.path + suffix) }
+        }
+        do {
+            // A second connection, because VACUUM cannot run inside the transaction that holds the lock.
+            try SQLiteDatabase(path: url.path).query("VACUUM INTO ?", [.text(temporary.path)])
+            let written = try FileHandle(forWritingTo: temporary)
+            try written.synchronize()
+            try written.close()
+            try hooks.copyWritten(temporary)
+            try check(copyAt: temporary, against: database, version: version)
+            try manager.moveItem(at: temporary, to: copy)
+        } catch InventoryError.database(let message) where message.contains("locked") {
+            throw InventoryError.database(message)
+        } catch {
+            // Most likely no room. That is not damage, and must not lead to restoring over good data.
+            throw InventoryError.upgradeFailed("The safety copy could not be made: \(error.localizedDescription)")
+        }
+        return copy
+    }
+
+    /// Sound, of the same schema version, and holding as many rows in every table.
+    private static func check(copyAt url: URL, against database: SQLiteDatabase, version: Int64) throws {
+        func rowCounts(_ database: SQLiteDatabase) throws -> [String: Int64] {
+            let tables = try database.query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite!_%' ESCAPE '!'")
+            return try Dictionary(uniqueKeysWithValues: tables.compactMap(\.first?.text).map { table in
+                (table, try database.scalar("SELECT count(*) FROM \"\(table)\"").int ?? -1)
+            })
+        }
+        let copy = try SQLiteDatabase(path: url.path)
+        guard try copy.scalar("PRAGMA integrity_check").text == "ok",
+            try copy.scalar("PRAGMA user_version").int == version,
+            try copy.scalar("PRAGMA application_id").int == database.scalar("PRAGMA application_id").int,
+            try rowCounts(copy) == rowCounts(database)
+        else {
+            throw InventoryError.database("The copy does not match the inventory.")
         }
     }
 
@@ -123,7 +201,9 @@ public actor InventoryStore {
             snapshot.balances[entry.spoolID, default: .zero] += entry.delta
         }
         snapshot.jobs = try all(PrintJob.self, from: "jobs")
-        snapshot.executions = try all(PrintExecution.self, from: "executions")
+        let executions = try all(PrintExecution.self, from: "executions")
+        snapshot.executions = executions.filter { $0.deletedAt == nil }
+        snapshot.deletedExecutions = executions.filter { $0.deletedAt != nil }
         snapshot.printers = try all(Printer.self, from: "printers")
         snapshot.importBatches = try all(ImportBatch.self, from: "import_batches")
         snapshot.settings = try settings()

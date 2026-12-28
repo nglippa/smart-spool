@@ -89,7 +89,7 @@ public enum SpreadsheetField: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
-    var isWeight: Bool {
+    public var isWeight: Bool {
         [.originalWeight, .remainingWeight, .usedWeight, .grossWeight, .emptyWeight].contains(self)
     }
 }
@@ -134,6 +134,12 @@ public struct ColumnMapping: Sendable, Equatable {
     public var defaultOriginalWeight = Grams(1000)
     /// Empty reel weight for rows that give none; `nil` means unknown.
     public var defaultEmptyWeight: Grams?
+    /// Filled into rows that give none. A missing diameter is otherwise 1.75 mm.
+    public var defaultManufacturer = ""
+    public var defaultLocation = ""
+    public var defaultDiameterMM: Double?
+    /// Units the user set for one column's bare numbers.
+    public var unitOverrides: [SpreadsheetField: WeightUnit] = [:]
 
     public init(
         headerRow: Int = 0, columns: [SpreadsheetField: Int] = [:], weightUnit: WeightUnit = .grams,
@@ -162,6 +168,8 @@ public struct ImportRow: Identifiable, Sendable {
     public var problems: [RowProblem] = []
     /// Nothing said how much was left, so the spool is taken to be full.
     public var assumedFull = false
+    /// Nothing said how big the spool was, so the default size was used.
+    public var assumedSize = false
     /// Set when the row is not a spool at all.
     public var skipped: SkipReason?
 }
@@ -174,4 +182,8 @@ public struct RowProblem: Sendable, Hashable {
     public var value: String
     public var reason: String
     public var suggestion: String
+    /// Information a spool needs that nothing supplies.
+    public var isMissing = false
+    /// Another value that would also settle the row.
+    public var alternative: SpreadsheetField?
 }

@@ -20,9 +20,12 @@ got from the person who made it for you.
 YOUR FIRST TEN MINUTES
 
 1. Bring in your spreadsheet: File > Import Spreadsheet, and follow the steps.
-   It asks when it is not sure what a column means. On the last step, compare
-   the number of spools and the filament left with your sheet, then press Import.
-   From Google Sheets, first use File > Download > Microsoft Excel (.xlsx).
+   You see your own sheet and say what each column is. It asks when it is not
+   sure. On the last step, compare the number of spools and the filament left
+   with your sheet, then press Import.
+   Easiest from Google Sheets: select your cells including the headings, copy
+   them, and press "Paste From Spreadsheet" on the first step. A downloaded
+   .xlsx file works too.
    Your spreadsheet is only read, never changed. Keep it until you trust
    SmartSpool. No spreadsheet? Press Command-N to add a spool.
 2. Open Filament Library. Check a few spools against the real ones.
@@ -35,6 +38,7 @@ EVERY TIME YOU PRINT
 1. When the print is over, tell SmartSpool. Either:
    - drag the sliced file (.gcode, .bgcode or .gcode.3mf) onto the window, then
      open Print Jobs and press Completed, Failed or Canceled, or
+   - right-click the spool and choose Record Manual Print, or
    - press Shift-Command-N and type it in.
 2. Choose the spool you used, check the grams, press Record and Deduct.
    For a failed or canceled print, enter how much was really used.
@@ -56,7 +60,9 @@ choose "subtract the filament".
 IF A NUMBER LOOKS WRONG
 
 Weigh the spool. The scale decides.
-To undo a print, open Print History, select it, and choose Undo and Reopen.
+To fix a print, open Print History and double-click it. To remove it, select it
+and press Delete. You see what each spool will change to before you agree.
+A deleted print can be brought back from the Deleted list.
 
 
 BACKUPS
@@ -93,8 +99,14 @@ open while the printer is printing to notice.
 
 UPDATE
 
-Quit SmartSpool, drag the new version onto Applications and choose Replace.
-Your inventory is kept separately and is not touched.
+SmartSpool looks for a new version once a day. When there is one, it tells you:
+press Install Update. To look now, choose SmartSpool > Check for Updates.
+Your inventory is kept separately and stays. If you connected a printer, macOS
+may ask to let SmartSpool use the saved password: choose Always Allow.
+
+Coming from an older copy without this (1.1.0 or earlier)? Once only: quit
+SmartSpool, drag the new version onto Applications and choose Replace. macOS may
+ask you to "Open Anyway" again.
 
 
 REMOVE

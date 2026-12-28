@@ -58,11 +58,14 @@ private func preview(_ sheet: Sheet, currency: String = "USD", existing: [Spool]
             ,,,,,,,
             Overture,,Matte White,0.75kg,750 g,,,
             """)
-        let mapping = SpreadsheetImporter.guess(data, currency: "USD")
+        var mapping = SpreadsheetImporter.guess(data, currency: "USD")
         #expect(mapping.headerRow == 2)
         #expect(mapping.columns[.manufacturer] == 0)
         #expect(mapping.columns[.material] == 1)
-        #expect(mapping.columns[.originalWeight] == 3)
+        // A column headed only "Weight" is the user's to answer.
+        #expect(mapping.columns[.originalWeight] == nil)
+        #expect(SpreadsheetImporter.analyze(data, headerRow: 2)[3].candidates.first == .originalWeight)
+        mapping.columns[.originalWeight] = 3
         #expect(mapping.columns[.remainingWeight] == 4)
         #expect(mapping.columns[.price] == 5)
         #expect(mapping.columns[.quantity] == 7)
@@ -121,7 +124,7 @@ private func preview(_ sheet: Sheet, currency: String = "USD", existing: [Spool]
     }
 
     @Test func bareKilogramValuesAreRecognised() throws {
-        let data = try sheet("Brand,Material,Weight\nX,PLA,1\nY,PLA,0.75\n")
+        let data = try sheet("Brand,Material,Net Weight\nX,PLA,1\nY,PLA,0.75\n")
         #expect(SpreadsheetImporter.guess(data, currency: "USD").weightUnit == .kilograms)
         #expect(preview(data)[1].spools.first?.spool.originalNetWeight == Grams(750))
     }

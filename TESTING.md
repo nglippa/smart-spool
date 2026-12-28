@@ -6,8 +6,74 @@ scripts/test.sh --gui --runs 3   # also app and screen-driven tests; takes over 
 ```
 
 For `--gui`, leave the Mac unlocked and untouched. The script refuses a locked screen, keeps the display
-awake, stops a run that cannot bring the app forward or lasts over 15 minutes, and keeps logs and an
+awake, stops a run that cannot bring the app forward or lasts over 30 minutes, and keeps logs and an
 `.xcresult` (with a window screenshot and element tree for failures) in `build/test-results`.
+
+## Version 1.2.0 (2026-12-28, Apple silicon)
+
+| Suite | Result |
+|---|---|
+| Package tests | all 346 pass |
+| Release script checks (`scripts/test-release-checks.sh`) | 58 of 58 |
+| App tests (4) | 4 of 4, once, against a temporary folder |
+| Screen-driven tests (22) | all 22 have passed, across two runs; see below |
+| Update-window tests (5) | 5 of 5 in one run |
+
+**Screen runs.** The first stopped at the old 15-minute limit with 16 passed and 3 failed. Two failures were
+one real defect: the preview of a print correction gave a screen reader the spool's name without the amounts
+(the visible text was right). The third had another window in front of the app. After the fix, those 3 and the
+3 not reached passed. The other 16 passed on the build before the fix, which changed only that preview's
+screen-reader label and added an identifier to one switch.
+
+The update windows were driven on throwaway copies: the scheduled alert, **Check for Updates…**, the Settings
+switch, a manual check with automatic checks off, and **Install Update** through relaunch as the newer build.
+
+**The beta user's spreadsheet.** A CSV copy was run through the import code (not the window): 15 spools,
+each remaining amount equal to 1 kg less the sheet's own total, saved to a temporary inventory with those
+balances. Pasting the same cells gave the same result, and importing it again added nothing. The file is not
+in the repository.
+
+**In-app updates.** With throwaway copies (their own bundle ID, data folder and a feed served from this Mac,
+signed with a throwaway key), set to install without a click. Build 4 updated to build 5 on quit, including
+when the copy was in `/Applications` (it then launched, with no quarantine mark and no App Management
+refusal) and when its feed was changed with the `SUFeedURL` preference. Each failure below left build 4
+intact with identical records:
+
+| Failure | Retried afterwards |
+|---|---|
+| No server, feed 404, server error, image 404 | |
+| Download cut off; truncated image | updated |
+| Installer process killed | updated |
+| App quit while downloading | |
+| Damaged image; a valid image that was not the signed one (refused) | |
+| Disk too small to install; app run from a read-only image | |
+
+With automatic checks off, a launch made no request. Gatekeeper's assessment rejects the app, as for any
+unsigned build; the updater's copy carries no quarantine mark, so no prompt is expected, but that has not been
+seen on a Mac that first installed by browser download. Sparkle's windows are covered by the screen runs above
+(`scripts/test-update-ui.sh`).
+
+**Signing.** The release image was signed with the real key. `scripts/verify-release.sh` passed all 15 checks
+(versions, build, tag name, address, length, signature), and the signature fails with one bit changed.
+Delivery from GitHub and the key backup have not been tried.
+
+**Failed upgrade.** On a volume too full for the safety copy, the released 1.2.0 left the 1.1.0 inventory
+exactly as it was; with room freed it upgraded, and 1.1.0 opened the safety copy with identical records,
+balances and print history.
+
+**Updating an installation.** The released 1.0.0 and 1.1.0 apps were each copied from their disk images,
+launched on a populated, made-up inventory, then replaced by 1.2.0 from its disk image and launched again.
+All 40 records and every balance were identical, the database passed SQLite's integrity check, saved import
+choices were untouched and the pre-upgrade copy was there. This was a scripted copy and launch in a temporary
+folder, not a drag onto Applications, and not a second Mac. The package tests also cover a migration that
+fails, one cut off half way, restoring older backups, and fixtures written by each released version's code.
+
+**Review.** Codex reviewed the print corrections and upgrade safety; its eight findings are fixed with tests.
+It then hit its usage limit, so a second Claude model reviewed the importer and the corrections. It found no
+double deduction or refund in 8,000 generated sequences, and eight defects (wrong or lost import amounts, a
+scale tick that would not clear), all fixed with tests. The reader for the column-per-spool layout was then
+reviewed the same way; its six findings (wrong amounts once the sheet grows) are fixed with tests. **Neither
+set of fixes has been reviewed again.**
 
 ## Version 1.1.0 (2026-12-26)
 
@@ -102,7 +168,8 @@ Nothing here touched a real printer, and the Orca-Flashforge window was not driv
 - [ ] The post-processing line pasted into Orca-Flashforge's window, then Export G-code.
 - [ ] A real Prusa printer over PrusaLink: print, finish, cancel, power-cycle, leave the network.
 - [ ] The real spreadsheet ([docs/SPREADSHEET_MIGRATION.md](docs/SPREADSHEET_MIGRATION.md)).
-- [ ] One uninterrupted run of all the screen-driven tests on 1.1.0.
+- [ ] One uninterrupted run of all the screen-driven tests on 1.2.0.
+- [ ] Right-click menus, editing and deleting a print, and pasting cells, by hand.
 - [ ] A click-through of the import window by hand, including drag and drop and saving a template.
 - [ ] A spreadsheet exported by Numbers.
 - [ ] A spreadsheet saved by Microsoft Excel.

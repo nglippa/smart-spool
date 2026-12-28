@@ -1,0 +1,573 @@
+{
+  "balances" : [
+    "703B8468-5BB0-4867-875C-421CF6B6F497",
+    725000,
+    "0E0F5BBC-EA6A-406C-9305-059A26C97A08",
+    640000,
+    "42FC403F-54F5-4BA1-8862-C6E4F48CECF7",
+    0,
+    "E792406B-FF58-4DCA-89C1-15A4D70787E2",
+    900000,
+    "027F2672-2702-4FEA-8B68-5EFD48FF78FF",
+    755000,
+    "F50AA181-4859-45FC-A1F1-32F720F8295C",
+    100000
+  ],
+  "executions" : [
+    {
+      "assignments" : [
+        {
+          "spoolID" : "703B8468-5BB0-4867-875C-421CF6B6F497",
+          "tool" : 0
+        }
+      ],
+      "createdAt" : 820129538.680085,
+      "finishedAt" : 771779200,
+      "id" : "B3178374-F652-47DD-85B7-670DB2172AAF",
+      "jobID" : "D9BF9220-F8B3-4824-88FF-7495667975FF",
+      "note" : "kept",
+      "number" : 1,
+      "revision" : 0,
+      "state" : "completed"
+    },
+    {
+      "assignments" : [
+        {
+          "spoolID" : "703B8468-5BB0-4867-875C-421CF6B6F497",
+          "tool" : 0
+        },
+        {
+          "spoolID" : "027F2672-2702-4FEA-8B68-5EFD48FF78FF",
+          "tool" : 1
+        }
+      ],
+      "createdAt" : 820129538.681174,
+      "finishedAt" : 771865600,
+      "id" : "C079CC60-8B65-46B9-94A6-DF5F8A3E560F",
+      "jobID" : "FA3543B8-237F-4B42-8990-90A2FDBC4528",
+      "note" : "kept",
+      "number" : 1,
+      "revision" : 0,
+      "state" : "completed"
+    },
+    {
+      "assignments" : [
+        {
+          "spoolID" : "E792406B-FF58-4DCA-89C1-15A4D70787E2",
+          "tool" : 0
+        }
+      ],
+      "createdAt" : 820129538.681866,
+      "finishedAt" : 771952000,
+      "id" : "5812E7B3-C114-41F9-9A4D-6219E51346F6",
+      "jobID" : "4EB291E1-8790-4E2E-BE2D-A629D07C6049",
+      "note" : "kept",
+      "number" : 1,
+      "revision" : 0,
+      "state" : "failed"
+    },
+    {
+      "assignments" : [
+        {
+          "spoolID" : "027F2672-2702-4FEA-8B68-5EFD48FF78FF",
+          "tool" : 0
+        }
+      ],
+      "createdAt" : 820129538.682318,
+      "id" : "A5627F3B-5699-4983-A058-AD865EE0513D",
+      "jobID" : "58F19A5F-962A-453E-ADB3-FA998E736BBB",
+      "note" : "kept",
+      "number" : 1,
+      "revision" : 1,
+      "state" : "planned"
+    },
+    {
+      "assignments" : [
+
+      ],
+      "createdAt" : 820129538.683258,
+      "id" : "15B2D17E-0068-42A7-ACA6-91A525F0EF57",
+      "jobID" : "8714EA01-99C0-4D2D-AA37-FF2342319110",
+      "note" : "",
+      "number" : 1,
+      "revision" : 0,
+      "state" : "imported"
+    },
+    {
+      "assignments" : [
+        {
+          "spoolID" : "703B8468-5BB0-4867-875C-421CF6B6F497",
+          "tool" : 0
+        }
+      ],
+      "createdAt" : 820129538.683512,
+      "finishedAt" : 772211200,
+      "id" : "F182EC98-5890-41B1-8B5D-456246591273",
+      "jobID" : "23510944-8A8F-4409-BEC9-6183BD31E5A0",
+      "note" : "kept",
+      "number" : 1,
+      "revision" : 0,
+      "state" : "completed"
+    }
+  ],
+  "importBatches" : [
+    {
+      "date" : 820129538.685017,
+      "fileName" : "sheet.csv",
+      "id" : "E7BEEDB1-370A-4151-9F58-A72205DE0B25",
+      "spoolCount" : 1
+    }
+  ],
+  "jobs" : [
+    {
+      "fileHash" : "Bracket",
+      "id" : "D9BF9220-F8B3-4824-88FF-7495667975FF",
+      "importedAt" : 820129538.679928,
+      "metadata" : {
+        "estimatedSeconds" : 5400,
+        "tools" : [
+          {
+            "grams" : 150000,
+            "tool" : 0
+          }
+        ],
+        "warnings" : [
+
+        ]
+      },
+      "name" : "Bracket",
+      "source" : "manual"
+    },
+    {
+      "fileHash" : "Two colour",
+      "id" : "FA3543B8-237F-4B42-8990-90A2FDBC4528",
+      "importedAt" : 820129538.681144,
+      "metadata" : {
+        "estimatedSeconds" : 5400,
+        "tools" : [
+          {
+            "grams" : 50000,
+            "tool" : 0
+          },
+          {
+            "grams" : 60000,
+            "tool" : 1
+          }
+        ],
+        "warnings" : [
+
+        ]
+      },
+      "name" : "Two colour",
+      "source" : "manual"
+    },
+    {
+      "fileHash" : "Spaghetti",
+      "id" : "4EB291E1-8790-4E2E-BE2D-A629D07C6049",
+      "importedAt" : 820129538.681841,
+      "metadata" : {
+        "estimatedSeconds" : 5400,
+        "tools" : [
+          {
+            "grams" : 40000,
+            "tool" : 0
+          }
+        ],
+        "warnings" : [
+
+        ]
+      },
+      "name" : "Spaghetti",
+      "source" : "manual"
+    },
+    {
+      "fileHash" : "Redo",
+      "id" : "58F19A5F-962A-453E-ADB3-FA998E736BBB",
+      "importedAt" : 820129538.682298,
+      "metadata" : {
+        "estimatedSeconds" : 5400,
+        "tools" : [
+          {
+            "grams" : 30000,
+            "tool" : 0
+          }
+        ],
+        "warnings" : [
+
+        ]
+      },
+      "name" : "Redo",
+      "source" : "manual"
+    },
+    {
+      "id" : "8714EA01-99C0-4D2D-AA37-FF2342319110",
+      "importedAt" : 820129538.683237,
+      "metadata" : {
+        "tools" : [
+          {
+            "grams" : 10000,
+            "tool" : 0
+          }
+        ],
+        "warnings" : [
+
+        ]
+      },
+      "name" : "Queued",
+      "source" : "manual"
+    },
+    {
+      "fileHash" : "After weighing",
+      "id" : "23510944-8A8F-4409-BEC9-6183BD31E5A0",
+      "importedAt" : 820129538.683489,
+      "metadata" : {
+        "estimatedSeconds" : 5400,
+        "tools" : [
+          {
+            "grams" : 25000,
+            "tool" : 0
+          }
+        ],
+        "warnings" : [
+
+        ]
+      },
+      "name" : "After weighing",
+      "source" : "manual"
+    }
+  ],
+  "ledger" : [
+    {
+      "basis" : "declared",
+      "date" : 771692800,
+      "delta" : 1000000,
+      "id" : "0C939CA4-3F8E-44ED-B3C3-0555DEC95399",
+      "kind" : "initial",
+      "note" : "",
+      "spoolID" : "703B8468-5BB0-4867-875C-421CF6B6F497"
+    },
+    {
+      "basis" : "declared",
+      "date" : 771692800,
+      "delta" : 820000,
+      "id" : "389F85C9-9A4E-4185-AA40-3C06AAC87405",
+      "kind" : "initial",
+      "note" : "",
+      "spoolID" : "027F2672-2702-4FEA-8B68-5EFD48FF78FF"
+    },
+    {
+      "basis" : "declared",
+      "date" : 771692800,
+      "delta" : 1000000,
+      "id" : "9AC3048C-9802-48AF-938F-6AFBC594829A",
+      "kind" : "initial",
+      "note" : "",
+      "spoolID" : "E792406B-FF58-4DCA-89C1-15A4D70787E2"
+    },
+    {
+      "basis" : "declared",
+      "date" : 771692800,
+      "delta" : 100000,
+      "id" : "BC605ADB-A94C-43FF-86EB-7E1DF4DAADA2",
+      "kind" : "initial",
+      "note" : "",
+      "spoolID" : "F50AA181-4859-45FC-A1F1-32F720F8295C"
+    },
+    {
+      "basis" : "declared",
+      "date" : 771692800,
+      "delta" : 500000,
+      "id" : "D2F23528-1767-4248-9DE6-8A430D072CD2",
+      "kind" : "initial",
+      "note" : "",
+      "spoolID" : "42FC403F-54F5-4BA1-8862-C6E4F48CECF7"
+    },
+    {
+      "basis" : "estimated",
+      "date" : 771779200,
+      "delta" : -150000,
+      "executionID" : "B3178374-F652-47DD-85B7-670DB2172AAF",
+      "id" : "F9074D54-53B9-47DB-8594-F24727D47B67",
+      "kind" : "printCompleted",
+      "note" : "Bracket",
+      "spoolID" : "703B8468-5BB0-4867-875C-421CF6B6F497",
+      "tool" : 0
+    },
+    {
+      "basis" : "estimated",
+      "date" : 771865600,
+      "delta" : -50000,
+      "executionID" : "C079CC60-8B65-46B9-94A6-DF5F8A3E560F",
+      "id" : "D5239203-F555-4130-B9BF-154E8EF1B98E",
+      "kind" : "printCompleted",
+      "note" : "Two colour",
+      "spoolID" : "703B8468-5BB0-4867-875C-421CF6B6F497",
+      "tool" : 0
+    },
+    {
+      "basis" : "estimated",
+      "date" : 771865600,
+      "delta" : -60000,
+      "executionID" : "C079CC60-8B65-46B9-94A6-DF5F8A3E560F",
+      "id" : "198D8E3E-99F0-4D1C-A37D-90E5442F7ADA",
+      "kind" : "printCompleted",
+      "note" : "Two colour",
+      "spoolID" : "027F2672-2702-4FEA-8B68-5EFD48FF78FF",
+      "tool" : 1
+    },
+    {
+      "basis" : "estimated",
+      "date" : 771952000,
+      "delta" : -40000,
+      "executionID" : "5812E7B3-C114-41F9-9A4D-6219E51346F6",
+      "id" : "75BD553C-637E-498C-B0B6-287379937707",
+      "kind" : "printFailed",
+      "note" : "Spaghetti",
+      "spoolID" : "E792406B-FF58-4DCA-89C1-15A4D70787E2",
+      "tool" : 0
+    },
+    {
+      "basis" : "estimated",
+      "date" : 772038400,
+      "delta" : -30000,
+      "executionID" : "A5627F3B-5699-4983-A058-AD865EE0513D",
+      "id" : "EAC5C405-1941-4BDD-848E-6B4035C98359",
+      "kind" : "printCompleted",
+      "note" : "Redo",
+      "spoolID" : "027F2672-2702-4FEA-8B68-5EFD48FF78FF",
+      "tool" : 0
+    },
+    {
+      "basis" : "estimated",
+      "date" : 820129538.683008,
+      "delta" : 30000,
+      "executionID" : "A5627F3B-5699-4983-A058-AD865EE0513D",
+      "id" : "60545F14-E921-4920-9AE8-2A07123E1F43",
+      "kind" : "correction",
+      "note" : "Print reopened",
+      "reversesID" : "EAC5C405-1941-4BDD-848E-6B4035C98359",
+      "spoolID" : "027F2672-2702-4FEA-8B68-5EFD48FF78FF",
+      "tool" : 0
+    },
+    {
+      "basis" : "measured",
+      "date" : 772124800,
+      "delta" : -50000,
+      "grossWeight" : 950000,
+      "id" : "275E0468-2A54-4006-A0D9-9DE91BC9BF46",
+      "kind" : "weighing",
+      "note" : "",
+      "spoolID" : "703B8468-5BB0-4867-875C-421CF6B6F497"
+    },
+    {
+      "basis" : "estimated",
+      "date" : 772211200,
+      "delta" : -25000,
+      "executionID" : "F182EC98-5890-41B1-8B5D-456246591273",
+      "id" : "3106378F-B5EE-4660-8214-A9F316481B52",
+      "kind" : "printCompleted",
+      "note" : "After weighing",
+      "spoolID" : "703B8468-5BB0-4867-875C-421CF6B6F497",
+      "tool" : 0
+    },
+    {
+      "basis" : "declared",
+      "date" : 820129538.684114,
+      "delta" : -5000,
+      "id" : "9D09B2E3-AA7F-4F79-A96B-ECE146C9D3DD",
+      "kind" : "maintenance",
+      "note" : "",
+      "spoolID" : "027F2672-2702-4FEA-8B68-5EFD48FF78FF"
+    },
+    {
+      "basis" : "declared",
+      "date" : 820129538.684279,
+      "delta" : 10000,
+      "id" : "AB815125-7CD9-44F1-B14A-8E209286C2EB",
+      "kind" : "manualAdjustment",
+      "note" : "",
+      "spoolID" : "E792406B-FF58-4DCA-89C1-15A4D70787E2"
+    },
+    {
+      "basis" : "declared",
+      "date" : 820129538.684585,
+      "delta" : -70000,
+      "id" : "FD6D43FE-DE28-465E-BE1D-04037EE29B2C",
+      "kind" : "stockCount",
+      "note" : "",
+      "spoolID" : "E792406B-FF58-4DCA-89C1-15A4D70787E2"
+    },
+    {
+      "basis" : "declared",
+      "date" : 820129538.684828,
+      "delta" : -500000,
+      "id" : "51A6AE1E-458B-4492-BDAC-A91984905381",
+      "kind" : "correction",
+      "note" : "Removed",
+      "spoolID" : "42FC403F-54F5-4BA1-8862-C6E4F48CECF7"
+    },
+    {
+      "basis" : "declared",
+      "date" : 820129538.684996,
+      "delta" : 640000,
+      "id" : "52C1A5E1-9ECA-47BC-A064-D3E95AA6AB08",
+      "kind" : "initial",
+      "note" : "",
+      "spoolID" : "0E0F5BBC-EA6A-406C-9305-059A26C97A08"
+    }
+  ],
+  "printers" : [
+    {
+      "authentication" : "password",
+      "host" : "192.168.1.20",
+      "id" : "B2E9BB39-CAE4-4EDE-A977-1C311BAFB680",
+      "model" : "",
+      "name" : "Garage MK4",
+      "notes" : "",
+      "username" : "maker"
+    }
+  ],
+  "settings" : {
+    "currency" : "USD",
+    "lowStockThreshold" : 175000
+  },
+  "spools" : [
+    {
+      "addedPartUsed" : false,
+      "code" : "SS-SAZAWZ",
+      "colorHex" : "#808080",
+      "colorName" : "Orange",
+      "createdAt" : 771692800,
+      "currency" : "USD",
+      "diameterMM" : 1.75,
+      "emptySpoolWeight" : 200000,
+      "id" : "703B8468-5BB0-4867-875C-421CF6B6F497",
+      "isArchived" : false,
+      "isVoided" : false,
+      "location" : "Dry box 1",
+      "lot" : "",
+      "manufacturer" : "Prusament",
+      "material" : "PETG",
+      "notes" : "example",
+      "originalNetWeight" : 1000000,
+      "productName" : "",
+      "productURL" : "",
+      "purchasePrice" : 24.99,
+      "supplier" : ""
+    },
+    {
+      "addedPartUsed" : true,
+      "code" : "SS-HR8QXG",
+      "colorHex" : "#808080",
+      "colorName" : "Black",
+      "createdAt" : 771692800,
+      "currency" : "USD",
+      "diameterMM" : 1.75,
+      "emptySpoolWeight" : 200000,
+      "id" : "027F2672-2702-4FEA-8B68-5EFD48FF78FF",
+      "isArchived" : false,
+      "isVoided" : false,
+      "location" : "Dry box 1",
+      "lot" : "",
+      "manufacturer" : "Overture",
+      "material" : "PLA",
+      "notes" : "example",
+      "originalNetWeight" : 1000000,
+      "productName" : "",
+      "productURL" : "",
+      "purchasePrice" : 24.99,
+      "supplier" : ""
+    },
+    {
+      "addedPartUsed" : false,
+      "code" : "SS-42XW84",
+      "colorHex" : "#808080",
+      "colorName" : "White",
+      "createdAt" : 771692800,
+      "currency" : "USD",
+      "diameterMM" : 1.75,
+      "emptySpoolWeight" : 200000,
+      "id" : "E792406B-FF58-4DCA-89C1-15A4D70787E2",
+      "isArchived" : false,
+      "isVoided" : false,
+      "location" : "Dry box 1",
+      "lot" : "",
+      "manufacturer" : "Polymaker",
+      "material" : "ASA",
+      "notes" : "example",
+      "originalNetWeight" : 1000000,
+      "productName" : "",
+      "productURL" : "",
+      "purchasePrice" : 24.99,
+      "supplier" : ""
+    },
+    {
+      "addedPartUsed" : true,
+      "code" : "SS-XH3SYD",
+      "colorHex" : "#808080",
+      "colorName" : "Red",
+      "createdAt" : 771692800,
+      "currency" : "USD",
+      "diameterMM" : 1.75,
+      "emptySpoolWeight" : 200000,
+      "id" : "F50AA181-4859-45FC-A1F1-32F720F8295C",
+      "isArchived" : true,
+      "isVoided" : false,
+      "location" : "Dry box 1",
+      "lot" : "",
+      "manufacturer" : "Old",
+      "material" : "PLA",
+      "notes" : "example",
+      "originalNetWeight" : 1000000,
+      "productName" : "",
+      "productURL" : "",
+      "purchasePrice" : 24.99,
+      "supplier" : ""
+    },
+    {
+      "addedPartUsed" : true,
+      "code" : "SS-EQ43GJ",
+      "colorHex" : "#808080",
+      "colorName" : "Blue",
+      "createdAt" : 771692800,
+      "currency" : "USD",
+      "diameterMM" : 1.75,
+      "emptySpoolWeight" : 200000,
+      "id" : "42FC403F-54F5-4BA1-8862-C6E4F48CECF7",
+      "isArchived" : false,
+      "isVoided" : true,
+      "location" : "Dry box 1",
+      "lot" : "",
+      "manufacturer" : "Gone",
+      "material" : "TPU",
+      "notes" : "example",
+      "originalNetWeight" : 1000000,
+      "productName" : "",
+      "productURL" : "",
+      "purchasePrice" : 24.99,
+      "supplier" : ""
+    },
+    {
+      "addedPartUsed" : true,
+      "code" : "SS-B43V5C",
+      "colorHex" : "#808080",
+      "colorName" : "Imported",
+      "createdAt" : 820129538.684996,
+      "currency" : "USD",
+      "diameterMM" : 1.75,
+      "id" : "0E0F5BBC-EA6A-406C-9305-059A26C97A08",
+      "importBatchID" : "E7BEEDB1-370A-4151-9F58-A72205DE0B25",
+      "isArchived" : false,
+      "isVoided" : false,
+      "location" : "",
+      "lot" : "",
+      "manufacturer" : "",
+      "material" : "PLA",
+      "notes" : "",
+      "originalNetWeight" : 1000000,
+      "productName" : "",
+      "productURL" : "",
+      "supplier" : ""
+    }
+  ]
+}

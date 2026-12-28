@@ -1,3 +1,4 @@
+import AppKit
 import SmartSpoolKit
 import SwiftUI
 
@@ -8,13 +9,12 @@ struct SpreadsheetImportSheet: View {
     let url: URL?
 
     private enum Step: Int {
-        case file, table, columns, check, preview, confirm, summary
+        case file, table, check, preview, confirm, summary
 
         var title: String {
             switch self {
             case .file: "Choose your spreadsheet"
-            case .table: "Find the table"
-            case .columns: "Match your columns"
+            case .table: "Check the table and columns"
             case .check: "Check a few details"
             case .preview: "Preview"
             case .confirm: "Confirm"
@@ -32,6 +32,7 @@ struct SpreadsheetImportSheet: View {
 
     private enum Focus: Hashable {
         case correction(String)
+        case firstRow, lastRow
     }
 
     @Environment(AppModel.self) private var model
@@ -49,14 +50,24 @@ struct SpreadsheetImportSheet: View {
     // Text being typed; the session only ever receives values that parse.
     @State private var originalText = ""
     @State private var emptyText = ""
+    @State private var diameterText = ""
+    @State private var firstRowText = ""
+    @State private var lastRowText = ""
     @State private var drafts: [String: String] = [:]
     @State private var problemsOnly = false
+
+    // Worked out once per change, not on every redraw of a large sheet.
+    @State private var skips: [Int: SkipReason] = [:]
+    @State private var columnCount = 0
+    @State private var gridPosition = ScrollPosition(edge: .top)
 
     @State private var profiles: [ImportProfile] = []
     @State private var appliedProfile: String?
     @State private var profileName = ""
     @State private var savingProfile = false
     @State private var savedProfile: String?
+    @State private var profileMessage: String?
+    @State private var deletingProfile: ImportProfile?
 
     @State private var isImporting = false
     @State private var outcome: Outcome?
@@ -76,6 +87,15 @@ struct SpreadsheetImportSheet: View {
         .onChange(of: model.snapshot.visibleSpools) {
             if outcome == nil && (step == .preview || step == .confirm) { refreshRows() }
         }
+        .confirmationDialog(
+            "Delete the saved choices “\(deletingProfile?.name ?? "")”?",
+            isPresented: Binding(get: { deletingProfile != nil }, set: { if !$0 { deletingProfile = nil } }),
+            presenting: deletingProfile
+        ) { profile in
+            Button("Delete", role: .destructive) { delete(profile) }
+        } message: { _ in
+            Text("Spools you imported with them are not affected.")
+        }
         .task {
             profiles = ImportProfiles.load(from: profilesURL)
             if let url, session == nil { await load(url) }
@@ -94,7 +114,7 @@ struct SpreadsheetImportSheet: View {
             }
             Spacer()
             if step != .summary {
-                Text("Step \(step.rawValue + 1) of 6").font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                Text("Step \(step.rawValue + 1) of 5").font(.callout).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         .padding(.horizontal, 20)
@@ -113,7 +133,6 @@ struct SpreadsheetImportSheet: View {
             switch step {
             case .file: EmptyView()
             case .table: tableStep(session)
-            case .columns: columnsStep(session)
             case .check: checkStep(session)
             case .preview: previewStep(session)
             case .confirm: confirmStep(session)
@@ -171,11 +190,11 @@ struct SpreadsheetImportSheet: View {
         guard let session, !isReading else { return false }
         switch step {
         case .file: return true
-        case .table: return !session.columns.isEmpty
-        case .columns: return session.columnBlockers().isEmpty
+        case .table:
+            return !session.columns.isEmpty && session.columnBlockers().isEmpty && dataRowProblem == nil
         case .check:
             return session.checkBlockers().isEmpty && originalProblem == nil
-                && emptyProblem == nil && currencyProblem(session) == nil
+                && emptyProblem == nil && diameterProblem == nil && currencyProblem(session) == nil
         case .preview, .confirm, .summary: return true
         }
     }
@@ -184,20 +203,23 @@ struct SpreadsheetImportSheet: View {
     private var blockerText: String {
         guard let session else { return "" }
         switch step {
-        case .columns:
+        case .table:
+            if let dataRowProblem { return dataRowProblem }
             let names = session.unresolvedColumns.map { "“\(session.title(of: $0))”" }
             return names.isEmpty
                 ? "" : "To continue, say what \(names.formatted(.list(type: .and))) \(names.count == 1 ? "is" : "are")."
         case .check:
             if session.unitNeedsConfirmation { return "To continue, say what the weights are measured in." }
-            return originalProblem ?? emptyProblem ?? currencyProblem(session) ?? ""
+            return originalProblem ?? emptyProblem ?? diameterProblem ?? currencyProblem(session) ?? ""
         case .confirm:
             return session.importBlockers(rows).map { blocker in
                 switch blocker {
                 case .unresolvedColumns: "Some columns still need an answer."
                 case .unconfirmedUnit: "The weight unit is not confirmed."
                 case .nothingToImport: "There is nothing to import."
-                case .unacknowledgedFullSpools, .unacknowledgedInvalidRows: "Tick the boxes above to continue."
+                case .unacknowledgedFullSpools, .unacknowledgedSpoolSize, .unacknowledgedInvalidRows,
+                    .unacknowledgedOrdinaryTable:
+                    "Tick the boxes above to continue."
                 }
             }
             .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
@@ -226,6 +248,7 @@ struct SpreadsheetImportSheet: View {
         step = previous
         focus = nil
         if previous == .preview { refreshRows() }
+        if previous == .table { refreshTable() }
     }
 
     // MARK: - Session changes
@@ -234,13 +257,22 @@ struct SpreadsheetImportSheet: View {
         guard var changed = session else { return }
         body(&changed)
         session = changed
+        if step == .table { refreshTable() }
         if step == .preview || step == .confirm { refreshRows() }
     }
 
     /// For changes to the table or its columns.
     private func reshape(_ body: (inout ImportSession) -> Void) {
         savedProfile = nil
+        appliedProfile = nil
+        profileMessage = nil
         change(body)
+        syncRowTexts()
+    }
+
+    private func refreshTable() {
+        skips = session?.automaticSkips() ?? [:]
+        columnCount = session?.sheet.rows.reduce(0) { max($0, $1.count) } ?? 0
     }
 
     private func binding<Value: Equatable>(
@@ -272,10 +304,16 @@ struct SpreadsheetImportSheet: View {
                         Text("Drag your filament spreadsheet here").font(.headline)
                         Text("Excel (.xlsx) or CSV. Your file is only read, never changed.")
                             .foregroundStyle(.secondary)
-                        Button("Choose File…") {
-                            if let picked = model.pickSpreadsheet() { Task { await load(picked) } }
+                        HStack {
+                            Button("Choose File…") {
+                                if let picked = model.pickSpreadsheet() { Task { await load(picked) } }
+                            }
+                            .accessibilityIdentifier("import.chooseFile")
+                            Button("Paste From Spreadsheet") { paste() }
+                                .keyboardShortcut("v", modifiers: .command)
+                                .help("Copy the cells, including the headings, then paste them here (⌘V).")
+                                .accessibilityIdentifier("import.paste")
                         }
-                        .accessibilityIdentifier("import.chooseFile")
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: 170)
@@ -302,7 +340,7 @@ struct SpreadsheetImportSheet: View {
                         .accessibilityIdentifier("import.failure")
                 }
                 if let session, failure == nil, !isReading {
-                    Text("Current file: \(session.fileName). Press Continue to keep it, or choose another.")
+                    Text("Current: \(session.fileName). Press Continue to keep it, or choose another.")
                         .foregroundStyle(.secondary)
                 }
 
@@ -315,6 +353,16 @@ struct SpreadsheetImportSheet: View {
     }
 
     private func load(_ url: URL) async {
+        await load(name: url.lastPathComponent) { try SpreadsheetReader.read(url: url) }
+    }
+
+    private func paste() {
+        guard !isReading else { return }
+        let text = NSPasteboard.general.string(forType: .string) ?? ""
+        Task { await load(name: "Pasted cells") { try SpreadsheetReader.read(pastedText: text) } }
+    }
+
+    private func load(name: String, _ read: @escaping @Sendable () throws -> [Sheet]) async {
         readingID += 1
         let id = readingID
         isReading = true
@@ -322,14 +370,13 @@ struct SpreadsheetImportSheet: View {
         let currency = model.snapshot.settings.currency
         do {
             let loaded = try await Task.detached {
-                ImportSession(
-                    fileName: url.lastPathComponent, sheets: try SpreadsheetReader.read(url: url), currency: currency)
+                ImportSession(fileName: name, sheets: try read(), currency: currency)
             }.value
             guard id == readingID else { return }
             isReading = false
             guard loaded.sheets.contains(where: { !$0.rows.isEmpty }) else {
                 session = nil
-                failure = "“\(url.lastPathComponent)” has no rows."
+                failure = "“\(name)” has no rows."
                 return
             }
             session = loaded
@@ -337,9 +384,14 @@ struct SpreadsheetImportSheet: View {
             drafts = [:]
             originalText = ""
             emptyText = ""
+            diameterText = ""
             appliedProfile = nil
             savedProfile = nil
+            profileMessage = nil
+            gridPosition = ScrollPosition(edge: .top)
             step = .table
+            syncRowTexts()
+            refreshTable()
         } catch {
             guard id == readingID else { return }
             isReading = false
@@ -348,189 +400,253 @@ struct SpreadsheetImportSheet: View {
         }
     }
 
-    // MARK: - Step 2: table
+    // MARK: - Step 2: table and columns
 
-    private func tableStep(_ session: ImportSession) -> some View {
-        let all = session.sheet.rows
-        let start = max(0, session.headerRow - 5)
-        let shown = Array(all.indices.dropFirst(start).prefix(8))
-        let width = min(30, shown.map { all[$0].count }.max() ?? 0)
-        return VStack(alignment: .leading, spacing: 12) {
-            Text("Check that the column headings are marked correctly. Usually there is nothing to change.")
-            HStack(spacing: 24) {
-                if session.sheets.count > 1 {
-                    Picker(
-                        "Worksheet",
-                        selection: Binding(
-                            get: { session.sheetIndex }, set: { index in reshape { $0.selectSheet(index) } })
-                    ) {
-                        ForEach(session.sheets.indices, id: \.self) { Text(session.sheets[$0].name).tag($0) }
-                    }
-                    .fixedSize()
-                    .accessibilityIdentifier("import.worksheet")
-                }
-                Picker(
-                    "Column headings are on",
-                    selection: Binding(
-                        get: { session.headerRow }, set: { row in reshape { $0.selectHeaderRow(row) } })
-                ) {
-                    Text("No headings").tag(-1)
-                    ForEach(0..<max(min(30, all.count), session.headerRow + 1), id: \.self) {
-                        Text("Row \($0 + 1)").tag($0)
-                    }
-                }
-                .fixedSize()
-                .accessibilityIdentifier("import.headingRow")
+    private var dataRowProblem: String? {
+        for text in [firstRowText, lastRowText] {
+            let trimmed = text.trimmingCharacters(in: .whitespaces)
+            if !trimmed.isEmpty && (Int(trimmed) ?? 0) < 1 {
+                return "Data rows are row numbers, such as 2, or left blank."
             }
-            if session.columns.isEmpty {
-                Text("This worksheet is empty. Choose another one.").foregroundStyle(.secondary)
-            }
-            ScrollView([.horizontal, .vertical]) {
-                Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                    ForEach(shown, id: \.self) { index in
-                        let isHeading = index == session.headerRow
-                        GridRow {
-                            Text(isHeading ? "\(index + 1)  headings" : "\(index + 1)")
-                                .monospacedDigit().foregroundStyle(.secondary).gridColumnAlignment(.trailing)
-                            ForEach(0..<width, id: \.self) { column in
-                                Text(column < all[index].count ? all[index][column] : "")
-                                    .lineLimit(1)
-                                    .fontWeight(isHeading ? .semibold : .regular)
-                                    .foregroundStyle(index < session.headerRow ? .secondary : .primary)
-                                    .frame(maxWidth: 160, alignment: .leading)
-                            }
-                        }
-                        if isHeading { Divider().gridCellUnsizedAxes(.horizontal) }
-                    }
-                }
-                .padding(.vertical, 4)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(20)
+        if let first = session?.firstDataRow, let last = session?.lastDataRow, first > last {
+            return "The first data row is after the last one."
+        }
+        return nil
     }
 
-    // MARK: - Step 3: columns
+    private func syncRowTexts() {
+        firstRowText = session?.firstDataRow.map(String.init) ?? ""
+        lastRowText = session?.lastDataRow.map(String.init) ?? ""
+    }
 
-    private func columnsStep(_ session: ImportSession) -> some View {
-        // Ordered by how the column was first read, so rows stay put while being answered.
-        let order = session.columns.indices.sorted {
-            (session.columns[$0].confidence == .ambiguous ? 0 : 1, $0)
-                < (session.columns[$1].confidence == .ambiguous ? 0 : 1, $1)
-        }
-        let matches = profiles.filter(session.matches)
-        return VStack(alignment: .leading, spacing: 0) {
+    private func applyRowTexts() {
+        let first = Int(firstRowText.trimmingCharacters(in: .whitespaces)).flatMap { $0 > 0 ? $0 : nil }
+        let last = Int(lastRowText.trimmingCharacters(in: .whitespaces)).flatMap { $0 > 0 ? $0 : nil }
+        guard let session, first != session.firstDataRow || last != session.lastDataRow else { return }
+        savedProfile = nil
+        appliedProfile = nil
+        change { $0.setDataRows(first: first, last: last) }
+    }
+
+    private func tableStep(_ session: ImportSession) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(
-                        "Only the material is required: a column for it, a product name that contains it (such as “PLA Basic”), or one material typed for all rows on the next step. Everything else is optional."
+                        "Say what each column holds, using the menus above it. Only the material is required, and you can type it later if there is no column for it."
                     )
                     .fixedSize(horizontal: false, vertical: true)
                     Spacer()
                     HelpButton()
                 }
-                if session.column(for: .material) == nil {
-                    Label(
-                        "No column is matched to Material yet. Pick one below, or type a material on the next step.",
-                        systemImage: "info.circle"
-                    )
-                    .font(.callout).foregroundStyle(.secondary)
-                }
-                ForEach(matches) { profile in
-                    HStack {
-                        if appliedProfile == profile.name {
-                            Label("Using your saved choices “\(profile.name)”", systemImage: "checkmark")
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text("These headings match choices you saved earlier.").foregroundStyle(.secondary)
-                            Button("Use “\(profile.name)”") { apply(profile) }
-                        }
-                    }
-                }
+                if session.canConvert { layoutChoice(session) }
+                if session.isUnreadableSpoolLayout { unreadableLayoutNotice }
+                tableControls(session)
+                tableNotes(session)
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .padding(.vertical, 10)
             Divider()
-            List(order, id: \.self) { columnRow(session, $0) }
+            if session.columns.isEmpty {
+                Text("This worksheet is empty. Choose another one.").foregroundStyle(.secondary).padding(20)
+                Spacer()
+            } else {
+                SourceGrid(
+                    session: session, skips: skips, columnCount: columnCount, position: $gridPosition,
+                    reshape: reshape)
+            }
         }
     }
 
-    private func columnRow(_ session: ImportSession, _ column: Int) -> some View {
-        let analysis = session.columns[column]
-        let status = session.status(of: column)
-        let title = session.title(of: column)
-        return HStack(alignment: .firstTextBaseline, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).fontWeight(.semibold)
-                Text(analysis.samples.isEmpty ? "No values" : analysis.samples.joined(separator: ", "))
-                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                if let reason = analysis.reason, status != .chosen {
-                    Text(reason).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            Picker(
-                "What is “\(title)”?",
-                selection: Binding<String>(
-                    get: { status == .unresolved ? "" : session.field(of: column)?.rawValue ?? "-" },
-                    set: { value in
-                        guard !value.isEmpty else { return }
-                        appliedProfile = nil
-                        reshape { $0.choose(SpreadsheetField(rawValue: value), for: column) }
-                    })
-            ) {
-                if status == .unresolved { Text("Choose…").tag("") }
-                if !analysis.candidates.isEmpty {
-                    Section("Most likely") {
-                        ForEach(analysis.candidates) { Text($0.title).tag($0.rawValue) }
-                    }
-                }
-                Section {
-                    Text("Don't import").tag("-")
-                    ForEach(SpreadsheetField.allCases.filter { !analysis.candidates.contains($0) }) {
-                        Text($0.title).tag($0.rawValue)
-                    }
-                }
-            }
-            .labelsHidden()
-            .frame(width: 210)
-            .accessibilityLabel("What is “\(title)”?")
-            .accessibilityIdentifier("import.column.\(column)")
-            statusLabel(status)
-                .frame(width: 180, alignment: .leading)
-                .accessibilityIdentifier("import.status.\(column)")
+    /// Offered when the worksheet has columns for each spool.
+    @ViewBuilder private func layoutChoice(_ session: ImportSession) -> some View {
+        Toggle(
+            "Show one row per spool",
+            isOn: Binding(
+                get: { session.isConverted },
+                set: { on in
+                    drafts = [:]
+                    gridPosition = ScrollPosition(edge: .top)
+                    reshape { $0.setConverted(on) }
+                })
+        )
+        .accessibilityIdentifier("import.layout.toggle")
+        if session.isConverted {
+            Text(
+                "Each spool has its own columns, with its prints listed underneath. Showing one row per spool: the amount used is your entries added up. Prints are kept in each spool’s notes."
+            )
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.vertical, 4)
+        if !session.conversionWarnings.isEmpty {
+            // Many warnings must not push the table off the window.
+            ViewThatFits(in: .vertical) {
+                conversionWarnings(session)
+                ScrollView { conversionWarnings(session) }
+            }
+            .frame(maxHeight: 72)
+        }
     }
 
-    @ViewBuilder private func statusLabel(_ status: ColumnStatus) -> some View {
-        switch status {
-        case .reliable: Label("Matched", systemImage: "checkmark.circle").foregroundStyle(.secondary)
-        case .suggested: Label("Suggested, check this", systemImage: "questionmark.circle")
-        case .unresolved:
-            Label("Needs your answer", systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.orange).fontWeight(.semibold)
-        case .chosen: Label("Your choice", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
-        case .ignored: Label("Not imported", systemImage: "minus.circle").foregroundStyle(.secondary)
+    private var unreadableLayoutNotice: some View {
+        Label(
+            "This looks like a spreadsheet with a column for each spool, but it could not be read that way. Each spool needs its name as a column heading, with one Weight column (and optionally a Length column) beside it.",
+            systemImage: "exclamationmark.triangle.fill"
+        )
+        .foregroundStyle(.orange)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityIdentifier("import.layout.unreadable")
+    }
+
+    private func conversionWarnings(_ session: ImportSession) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(session.conversionWarnings, id: \.self) {
+                Label($0, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func tableControls(_ session: ImportSession) -> some View {
+        HStack(spacing: 16) {
+            if session.sheets.count > 1 {
+                Picker(
+                    "Worksheet",
+                    selection: Binding(
+                        get: { session.sheetIndex }, set: { index in reshape { $0.selectSheet(index) } })
+                ) {
+                    ForEach(session.sheets.indices, id: \.self) { Text(session.sheets[$0].name).tag($0) }
+                }
+                .frame(maxWidth: 220)
+                .accessibilityIdentifier("import.worksheet")
+            }
+            if !session.isConverted { rowControls(session) }
+            Spacer()
+            Menu("Saved Choices") {
+                ForEach(profiles) { profile in
+                    Menu(profile.name) {
+                        Button("Use These Choices") { apply(profile) }
+                        Button("Delete…", role: .destructive) { deletingProfile = profile }
+                    }
+                }
+            }
+            .fixedSize()
+            .disabled(profiles.isEmpty)
+            .accessibilityIdentifier("import.profiles")
+        }
+    }
+
+    /// Where the headings and data are. A converted table has these settled.
+    @ViewBuilder private func rowControls(_ session: ImportSession) -> some View {
+        Picker(
+            "Headings",
+            selection: Binding(
+                get: { session.headerRow }, set: { row in reshape { $0.selectHeaderRow(row) } })
+        ) {
+            Text("No headings").tag(-1)
+            ForEach(0..<max(min(30, session.sheet.rows.count), session.headerRow + 1), id: \.self) {
+                Text("Row \($0 + 1)").tag($0)
+            }
+        }
+        .fixedSize()
+        .accessibilityLabel("Column headings are on")
+        .accessibilityIdentifier("import.headingRow")
+        rowField("First data row", text: $firstRowText, focus: .firstRow, identifier: "import.firstRow")
+        rowField("Last", text: $lastRowText, focus: .lastRow, identifier: "import.lastRow")
+    }
+
+    private func rowField(_ title: String, text: Binding<String>, focus field: Focus, identifier: String)
+        -> some View
+    {
+        HStack(spacing: 6) {
+            Text(title)
+            TextField("Auto", text: text)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 60)
+                .focused($focus, equals: field)
+                .onChange(of: text.wrappedValue) { applyRowTexts() }
+                .accessibilityLabel(field == .firstRow ? "First data row" : "Last data row")
+                .accessibilityIdentifier(identifier)
+        }
+    }
+
+    @ViewBuilder private func tableNotes(_ session: ImportSession) -> some View {
+        ForEach(profiles.filter(session.resembles).prefix(2)) { profile in
+            HStack {
+                if appliedProfile == profile.name {
+                    Label("Using your saved choices “\(profile.name)”", systemImage: "checkmark")
+                        .foregroundStyle(.secondary)
+                } else {
+                    Text("This sheet looks like one you saved choices for.").foregroundStyle(.secondary)
+                    Button("Use “\(profile.name)”") { apply(profile) }
+                        .accessibilityIdentifier("import.profile.use")
+                }
+            }
+        }
+        if let profileMessage {
+            Label(profileMessage, systemImage: "exclamationmark.triangle")
+                .accessibilityIdentifier("import.profile.message")
+        }
+        ForEach(session.profileNotes.filter { _ in appliedProfile != nil }, id: \.self) {
+            Label($0, systemImage: "info.circle").foregroundStyle(.secondary)
+        }
+        if let column = session.unresolvedColumns.first {
+            HStack(alignment: .firstTextBaseline) {
+                Label(
+                    session.columns[column].reason ?? "“\(session.title(of: column))” needs your answer.",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .foregroundStyle(.orange)
+                Button("Show Column") {
+                    gridPosition.scrollTo(x: CGFloat(column) * SourceGrid.columnWidth)
+                }
+                .accessibilityIdentifier("import.showColumn")
+            }
+        }
+        if session.column(for: .material) == nil {
+            Label(
+                "No column is matched to Material. Pick one above its column, or type a material on the next step.",
+                systemImage: "info.circle"
+            )
+            .foregroundStyle(.secondary)
         }
     }
 
     private func apply(_ profile: ImportProfile) {
+        guard let current = session else { return }
+        if let problem = current.problem(applying: profile) {
+            profileMessage = problem
+            return
+        }
         reshape { $0.apply(profile) }
         guard let session else { return }
         appliedProfile = profile.name
         originalText = UserInput.text(session.defaultOriginalWeight)
         emptyText = UserInput.text(session.defaultEmptyWeight)
+        diameterText = session.defaultDiameter.map { $0.formatted() } ?? ""
     }
 
-    // MARK: - Step 4: check
+    private func delete(_ profile: ImportProfile) {
+        do {
+            try ImportProfiles.delete(named: profile.name, from: profilesURL)
+            profiles = ImportProfiles.load(from: profilesURL)
+            if appliedProfile == profile.name { appliedProfile = nil }
+        } catch {
+            model.alert = error.localizedDescription
+        }
+    }
+
+    // MARK: - Step 3: check
 
     private static let weightFields: [SpreadsheetField] = [
         .originalWeight, .remainingWeight, .usedWeight, .grossWeight, .emptyWeight,
     ]
 
     private var originalProblem: String? {
-        guard let value = UserInput.number(originalText), value >= 20, value <= 100_000 else {
+        guard let value = UserInput.number(originalText), value >= 50, value <= 25_000 else {
             return "Full spool size must be a number of grams, such as 1000."
         }
         return nil
@@ -541,6 +657,14 @@ struct SpreadsheetImportSheet: View {
         guard let value = UserInput.number(emptyText), value >= 20, value <= 100_000 else {
             return "Empty reel weight must be a number of grams, such as 200, or left blank."
         }
+        return nil
+    }
+
+    private var diameterProblem: String? {
+        if diameterText.trimmingCharacters(in: .whitespaces).isEmpty { return nil }
+        guard let value = UserInput.number(diameterText.replacingOccurrences(of: "mm", with: "")), value > 0,
+            value < 10
+        else { return "Diameter must be in millimeters, such as 1.75 or 2.85, or left blank." }
         return nil
     }
 
@@ -593,7 +717,10 @@ struct SpreadsheetImportSheet: View {
                         .accessibilityLabel("Material for rows that have none")
                         .accessibilityIdentifier("import.defaultMaterial")
                 }
-                question("Full spool size (grams)", note: "Used when a row does not say how big the spool was.") {
+                question(
+                    "Full spool size (grams)",
+                    note: "Used when a row does not say how big the spool was. You confirm this before importing."
+                ) {
                     TextField("1000", text: $originalText)
                         .frame(width: 100)
                         .accessibilityLabel("Full spool size in grams")
@@ -621,6 +748,31 @@ struct SpreadsheetImportSheet: View {
                         }
                 }
                 if let emptyProblem { fieldError(emptyProblem) }
+                Divider()
+                question("Manufacturer for rows that have none", note: "Optional.") {
+                    TextField("", text: binding(\.defaultManufacturer, default: ""))
+                        .frame(width: 180)
+                        .accessibilityLabel("Manufacturer for rows that have none")
+                        .accessibilityIdentifier("import.defaultManufacturer")
+                }
+                question("Location for rows that have none", note: "Optional. Such as a shelf or a dry box.") {
+                    TextField("", text: binding(\.defaultLocation, default: ""))
+                        .frame(width: 180)
+                        .accessibilityLabel("Location for rows that have none")
+                        .accessibilityIdentifier("import.defaultLocation")
+                }
+                question("Diameter for rows that have none (mm)", note: "Left blank, 1.75 mm is used.") {
+                    TextField("1.75", text: $diameterText)
+                        .frame(width: 100)
+                        .accessibilityLabel("Diameter for rows that have none, in millimeters")
+                        .accessibilityIdentifier("import.defaultDiameter")
+                        .onChange(of: diameterText) {
+                            guard diameterProblem == nil else { return }
+                            binding(\.defaultDiameter, default: nil).wrappedValue =
+                                UserInput.number(diameterText.replacingOccurrences(of: "mm", with: ""))
+                        }
+                }
+                if let diameterProblem { fieldError(diameterProblem) }
             }
             .textFieldStyle(.roundedBorder)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -697,30 +849,56 @@ struct SpreadsheetImportSheet: View {
         change { $0.confirmUnit(unit) }
     }
 
-    // MARK: - Step 5: preview
+    // MARK: - Step 4: preview
 
-    private func draftKey(_ session: ImportSession, _ row: Int, _ column: Int) -> String {
-        "\(session.sheetIndex):\(row):\(column)"
+    private func draftKey(_ session: ImportSession, _ row: Int, _ target: String) -> String {
+        "\(session.sheetIndex):\(row):\(target)"
     }
 
-    private func correct(row: Int, column: Int) {
+    /// One editable value: a cell when the field has a column, otherwise the field of that row.
+    private struct Correction {
+        var column: Int?
+        var field: SpreadsheetField
+        var label: String
+        var current: String
+
+        var target: String { column.map(String.init) ?? field.rawValue }
+    }
+
+    private func corrections(for problem: RowProblem) -> [Correction] {
+        let own = Correction(
+            column: problem.column, field: problem.field, label: problem.columnName, current: problem.value)
+        guard let other = problem.alternative else { return [own] }
+        // Without a column the typed value is read as grams; with one, in that column's unit.
+        let label = session?.column(for: other).flatMap { session?.title(of: $0) } ?? "\(other.title) (grams)"
+        return [own, Correction(column: nil, field: other, label: label, current: "")]
+    }
+
+    private func write(_ value: String, _ correction: Correction, row: Int, into session: inout ImportSession) {
+        if let column = correction.column {
+            session.correct(row: row, column: column, to: value)
+        } else {
+            session.correct(row: row, field: correction.field, to: value)
+        }
+    }
+
+    private func correct(row: Int, _ correction: Correction) {
         guard let session else { return }
-        let key = draftKey(session, row, column)
+        let key = draftKey(session, row, correction.target)
         guard let value = drafts[key] else { return }
         drafts[key] = nil
         focus = nil
-        change { $0.correct(row: row, column: column, to: value) }
+        change { write(value, correction, row: row, into: &$0) }
     }
 
     /// Typed corrections are not thrown away just because Return was never pressed.
     private func applyDrafts() {
         guard var changed = session, !drafts.isEmpty else { return }
         for row in rows {
-            for problem in row.problems {
-                guard let column = problem.column,
-                    let value = drafts[draftKey(changed, row.id, column)], value != problem.value
+            for correction in row.problems.flatMap(corrections) {
+                guard let value = drafts[draftKey(changed, row.id, correction.target)], value != correction.current
                 else { continue }
-                changed.correct(row: row.id, column: column, to: value)
+                write(value, correction, row: row.id, into: &changed)
             }
         }
         drafts = [:]
@@ -732,10 +910,18 @@ struct SpreadsheetImportSheet: View {
         let invalid = rows.count { !$0.errors.isEmpty }
         let shown = problemsOnly ? rows.filter { !$0.errors.isEmpty } : rows
         return VStack(spacing: 0) {
+            if let notice = session.reimportNotice(rows) {
+                Label(notice, systemImage: "info.circle")
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 20)
+                    .padding(.top, 10)
+                    .accessibilityIdentifier("import.layout.reimport")
+            }
             HStack {
                 Text(
                     invalid == 0
-                        ? "Row numbers match your spreadsheet."
+                        ? session.isConverted ? "One row for each spool." : "Row numbers match your spreadsheet."
                         : "\(invalid) row\(invalid == 1 ? " needs" : "s need") fixing. Type the right value, or leave it and that row is left out."
                 )
                 Spacer()
@@ -764,12 +950,12 @@ struct SpreadsheetImportSheet: View {
                     Label("Left out. \(reason.explanation)", systemImage: "minus.circle")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                if row.skipped != nil || session.isIncluded(row: row.id) {
+                if row.skipped != .outsideRange && (row.skipped != nil || session.isIncluded(row: row.id)) {
                     Toggle(
                         "Import this row anyway",
                         isOn: Binding(
-                            get: { session.isIncluded(row: row.id) },
-                            set: { on in change { $0.include(row: row.id, on) } })
+                            get: { row.skipped == nil },
+                            set: { on in change { $0.setRow(row.id, imported: on) } })
                     )
                     .font(.caption)
                     .accessibilityLabel("Import row \(row.id) anyway")
@@ -793,49 +979,86 @@ struct SpreadsheetImportSheet: View {
     }
 
     private func problemView(_ session: ImportSession, _ row: Int, _ problem: RowProblem) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
+        let said =
+            problem.value.isEmpty
+            ? (problem.column == nil ? "Nothing is given." : "The cell is empty.") : "It says “\(problem.value)”."
+        return VStack(alignment: .leading, spacing: 3) {
             Label("Row \(row), “\(problem.columnName)”: \(problem.reason)", systemImage: "xmark.octagon.fill")
                 .foregroundStyle(.red)
-            Text(
-                "\(problem.value.isEmpty ? "The cell is empty." : "It says “\(problem.value)”.") \(problem.suggestion)"
-            )
-            .foregroundStyle(.secondary)
-            if let column = problem.column {
-                let key = draftKey(session, row, column)
+            Text("\(said) \(problem.suggestion)")
+                .foregroundStyle(.secondary)
+            ForEach(corrections(for: problem), id: \.target) { correction in
+                let key = draftKey(session, row, correction.target)
                 HStack {
+                    if problem.alternative != nil { Text(correction.label) }
                     TextField(
                         "New value",
-                        text: Binding(get: { drafts[key] ?? problem.value }, set: { drafts[key] = $0 })
+                        text: Binding(get: { drafts[key] ?? correction.current }, set: { drafts[key] = $0 })
                     )
                     .textFieldStyle(.roundedBorder)
                     .frame(width: 200)
                     .focused($focus, equals: .correction(key))
-                    .onSubmit { correct(row: row, column: column) }
-                    .accessibilityLabel("New value for “\(problem.columnName)”, row \(row)")
-                    .accessibilityIdentifier("import.correction.\(row).\(column)")
-                    Button("Apply") { correct(row: row, column: column) }
+                    .onSubmit { correct(row: row, correction) }
+                    .accessibilityLabel("New value for “\(correction.label)”, row \(row)")
+                    .accessibilityIdentifier("import.correction.\(row).\(correction.target)")
+                    Button("Apply") { correct(row: row, correction) }
                         .disabled(drafts[key] == nil)
-                        .accessibilityIdentifier("import.apply.\(row).\(column)")
+                        .accessibilityIdentifier("import.apply.\(row).\(correction.target)")
                 }
             }
         }
         .font(.caption)
     }
 
-    // MARK: - Step 6: confirm
+    // MARK: - Step 5: confirm
 
     private func confirmStep(_ session: ImportSession) -> some View {
         let totals = session.totals(rows)
         return ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top, spacing: 24) {
-                    Figure(label: "Spools", value: "\(totals.spools)")
+                    Figure(label: "Spools to create", value: "\(totals.spools)")
+                    Figure(label: "Total original weight", value: totals.original.formatted)
                     Figure(label: "Filament left", value: totals.remaining.formatted)
-                    Figure(label: "Rows with errors", value: "\(totals.invalidRows)")
-                    Figure(label: "Possible duplicates", value: "\(totals.duplicateRows)")
-                    Figure(label: "Not spools", value: "\(totals.skippedRows)", caption: "Totals, headings")
                 }
+                HStack(alignment: .top, spacing: 24) {
+                    Figure(label: "Possible duplicates", value: "\(totals.duplicateRows)")
+                    Figure(label: "Rows with errors", value: "\(totals.invalidRows)")
+                    Figure(label: "Missing required info", value: "\(totals.missingRows)", caption: "Rows")
+                    Figure(label: "Columns to decide", value: "\(session.unresolvedColumns.count)")
+                    Figure(label: "Values to check", value: "\(totals.warningRows)", caption: "Rows with warnings")
+                    Figure(label: "Not imported", value: "\(totals.skippedRows)", caption: "Totals, left out")
+                }
+                if !session.guessedColumns.isEmpty {
+                    let names = session.guessedColumns.map {
+                        "“\(session.title(of: $0))” as \(session.field(of: $0)?.title ?? "")"
+                    }
+                    Text("Guessed columns, go back if any is wrong: \(names.formatted(.list(type: .and))).")
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("import.guessed")
+                }
+                if totals.warningRows > 0 || totals.invalidRows > 0 {
+                    Text("Go back to the preview to read each row’s message. Every error can be fixed there.")
+                        .foregroundStyle(.secondary)
+                }
+                if !session.conversionWarnings.isEmpty {
+                    conversionWarnings(session)
+                        .accessibilityIdentifier("import.layout.warnings")
+                }
+                if let notice = session.reimportNotice(rows) {
+                    Label(notice, systemImage: "info.circle")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("import.layout.reimport")
+                }
+                if session.isUnreadableSpoolLayout { unreadableLayoutNotice }
                 Divider()
+                if session.isUnreadableSpoolLayout {
+                    Toggle(
+                        "Read it as an ordinary table anyway",
+                        isOn: binding(\.acknowledgedOrdinaryTable, default: false)
+                    )
+                    .accessibilityIdentifier("import.acknowledgeLayout")
+                }
                 if totals.duplicateRows > 0 {
                     Toggle(
                         "Also import the possible duplicates",
@@ -849,6 +1072,13 @@ struct SpreadsheetImportSheet: View {
                         isOn: binding(\.acknowledgedFullSpools, default: false)
                     )
                     .accessibilityIdentifier("import.acknowledgeFull")
+                }
+                if totals.assumedSize > 0 {
+                    Toggle(
+                        "\(totals.assumedSize) spool\(totals.assumedSize == 1 ? " does" : "s do") not say how big the spool was: record \(totals.assumedSize == 1 ? "it" : "them") as \(session.defaultOriginalWeight.formatted) full",
+                        isOn: binding(\.acknowledgedSpoolSize, default: false)
+                    )
+                    .accessibilityIdentifier("import.acknowledgeSize")
                 }
                 if totals.invalidRows > 0 {
                     Toggle(
@@ -877,10 +1107,11 @@ struct SpreadsheetImportSheet: View {
                 profileName = appliedProfile ?? ""
                 savingProfile = true
             }
-            .disabled(!session.checkBlockers().isEmpty)
+            .disabled(!session.checkBlockers().isEmpty || session.headings.count(where: { !$0.isEmpty }) < 2)
+            .help("Saved choices need column headings.")
             .popover(isPresented: $savingProfile) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Name these choices, to reuse them next time the headings are the same.")
+                    Text("Name these choices, to reuse them on a sheet like this one.")
                     TextField("My filament list", text: $profileName)
                         .accessibilityLabel("Name for these choices")
                         .onSubmit { saveProfile() }
@@ -952,7 +1183,7 @@ struct SpreadsheetImportSheet: View {
         }
     }
 
-    // MARK: - Step 7: summary
+    // MARK: - Step 6: summary
 
     @ViewBuilder private var summaryStep: some View {
         if let outcome {
@@ -987,6 +1218,218 @@ struct SpreadsheetImportSheet: View {
                     Spacer()
                 }
             }
+        }
+    }
+}
+
+/// The worksheet as it is, every row and column, with a menu above each column that says what it holds.
+/// Only the rows and columns in view are built.
+private struct SourceGrid: View {
+    static let columnWidth: CGFloat = 180
+    private static let numberWidth: CGFloat = 92
+    private static let rowHeight: CGFloat = 24
+
+    let session: ImportSession
+    let skips: [Int: SkipReason]
+    let columnCount: Int
+    @Binding var position: ScrollPosition
+    let reshape: ((inout ImportSession) -> Void) -> Void
+
+    @State private var inView = 0..<8
+
+    private var shown: Range<Int> { inView.clamped(to: 0..<columnCount) }
+    private var width: CGFloat { Self.numberWidth + CGFloat(columnCount) * Self.columnWidth }
+
+    var body: some View {
+        ScrollView([.horizontal, .vertical]) {
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                Section {
+                    ForEach(session.sheet.rows.indices, id: \.self) { row($0) }
+                } header: {
+                    header
+                }
+            }
+            .frame(width: width, alignment: .leading)
+        }
+        .defaultScrollAnchor(.topLeading)
+        .scrollPosition($position)
+        .onScrollGeometryChange(for: Range<Int>.self) { geometry in
+            let first = max(0, Int((geometry.visibleRect.minX - Self.numberWidth) / Self.columnWidth))
+            return first..<(first + Int(geometry.containerSize.width / Self.columnWidth) + 3)
+        } action: { _, columns in
+            inView = columns
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Spreadsheet contents")
+        .accessibilityIdentifier("import.grid")
+    }
+
+    /// The row numbers stay at the left edge while the columns scroll beneath them.
+    private func pinned(_ content: some View, height: CGFloat, alignment: Alignment = .leading) -> some View {
+        content
+            .padding(.leading, 12)
+            .frame(width: Self.numberWidth, height: height, alignment: alignment)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .visualEffect { view, proxy in
+                view.offset(x: max(0, -proxy.frame(in: .scrollView).minX))
+            }
+            .zIndex(1)
+    }
+
+    /// Stands in for the columns scrolled past.
+    private var leading: some View {
+        Color.clear.frame(width: CGFloat(shown.lowerBound) * Self.columnWidth, height: 1)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 0) {
+            pinned(Text("Row").foregroundStyle(.secondary), height: 92, alignment: .topLeading)
+            leading
+            ForEach(shown, id: \.self) { column in
+                columnHeader(column)
+                    .padding(.horizontal, 6)
+                    .frame(width: Self.columnWidth, alignment: .leading)
+            }
+        }
+        .padding(.vertical, 6)
+        .frame(width: width, height: 104, alignment: .topLeading)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    @ViewBuilder private func columnHeader(_ column: Int) -> some View {
+        if session.columns.indices.contains(column) {
+            let analysis = session.columns[column]
+            let status = session.status(of: column)
+            let title = session.title(of: column)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).fontWeight(.semibold).lineLimit(1).help(title)
+                Picker(
+                    "What is “\(title)”?",
+                    selection: Binding<String>(
+                        get: { status == .unresolved ? "" : session.field(of: column)?.rawValue ?? "-" },
+                        set: { value in
+                            guard !value.isEmpty else { return }
+                            reshape { $0.choose(SpreadsheetField(rawValue: value), for: column) }
+                        })
+                ) {
+                    if status == .unresolved { Text("Choose…").tag("") }
+                    if !analysis.candidates.isEmpty {
+                        Section("Most likely") {
+                            ForEach(analysis.candidates) { Text($0.title).tag($0.rawValue) }
+                        }
+                    }
+                    Section {
+                        Text("Don't import").tag("-")
+                        ForEach(SpreadsheetField.allCases.filter { !analysis.candidates.contains($0) }) {
+                            Text($0.title).tag($0.rawValue)
+                        }
+                    }
+                }
+                .labelsHidden()
+                .accessibilityLabel("What is “\(title)”?")
+                .accessibilityIdentifier("import.column.\(column)")
+                statusLabel(status)
+                    .font(.caption)
+                    .lineLimit(1)
+                    .help(analysis.reason ?? "")
+                    .accessibilityIdentifier("import.status.\(column)")
+                if session.field(of: column)?.isWeight == true {
+                    Picker(
+                        "Unit of “\(title)”",
+                        selection: Binding(
+                            get: { session.unitOverride(of: column) },
+                            set: { unit in reshape { $0.setUnit(unit, for: column) } })
+                    ) {
+                        Text("Unit: automatic").tag(WeightUnit?.none)
+                        ForEach(WeightUnit.allCases, id: \.self) {
+                            Text("Unit: \($0.rawValue)").tag(WeightUnit?.some($0))
+                        }
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .accessibilityLabel("Unit of “\(title)”")
+                    .accessibilityIdentifier("import.columnUnit.\(column)")
+                }
+            }
+        } else {
+            Text("Column \(column + 1)").foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private func statusLabel(_ status: ColumnStatus) -> some View {
+        switch status {
+        case .reliable: Label("Matched", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+        case .suggested: Label("Suggested, check this", systemImage: "questionmark.circle")
+        case .unresolved:
+            Label("Needs your answer", systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange).fontWeight(.semibold)
+        case .chosen: Label("Your choice", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
+        case .ignored: Label("Not imported", systemImage: "minus.circle").foregroundStyle(.secondary)
+        }
+    }
+
+    private func row(_ index: Int) -> some View {
+        let cells = session.sheet.rows[index]
+        let number = index + 1
+        let isHeading = index == session.headerRow
+        let isRead = session.isRead(row: number, skips: skips)
+        return HStack(spacing: 0) {
+            pinned(rowNumber(number, isRead: isRead), height: Self.rowHeight - 1)
+            leading
+            ForEach(shown, id: \.self) { column in
+                let value = column < cells.count ? cells[column] : ""
+                Text(display(value))
+                    .lineLimit(1)
+                    .fontWeight(isHeading ? .semibold : .regular)
+                    .foregroundStyle(isHeading || isRead ? .primary : .secondary)
+                    .help(display(value))
+                    .padding(.horizontal, 6)
+                    .frame(width: Self.columnWidth, alignment: .leading)
+            }
+        }
+        .frame(width: width, height: Self.rowHeight, alignment: .leading)
+        .background(isHeading ? Color.secondary.opacity(0.12) : .clear)
+        .overlay(alignment: .bottom) { Divider().opacity(0.5) }
+    }
+
+    /// "#UNCALCULATED" is the reader's mark for a formula saved without its result.
+    private func display(_ value: String) -> String {
+        value == "#UNCALCULATED" ? "(formula without a result)" : value.replacingOccurrences(of: "\n", with: " ")
+    }
+
+    @ViewBuilder private func rowNumber(_ number: Int, isRead: Bool) -> some View {
+        let index = number - 1
+        Group {
+            if index > session.headerRow {
+                Toggle(
+                    isOn: Binding(
+                        get: { isRead },
+                        set: { on in reshape { $0.setRow(number, imported: on) } })
+                ) {
+                    Text("\(number)").monospacedDigit()
+                }
+                .toggleStyle(.checkbox)
+                .disabled(session.isOutsideDataRows(number))
+                .help(skips[number]?.explanation ?? "Untick to leave this row out.")
+                .accessibilityLabel("Import row \(number)")
+                .accessibilityIdentifier("import.row.\(number)")
+            } else {
+                Text(index == session.headerRow ? "\(number) headings" : "\(number)")
+                    .monospacedDigit().foregroundStyle(.secondary)
+            }
+        }
+        .contextMenu {
+            Button("Column Headings Are on This Row") { reshape { $0.selectHeaderRow(index) } }
+            Button("Start the Data at This Row") {
+                reshape { $0.setDataRows(first: number, last: $0.lastDataRow) }
+            }
+            .disabled(index <= session.headerRow)
+            Button("End the Data at This Row") {
+                reshape { $0.setDataRows(first: $0.firstDataRow, last: number) }
+            }
+            .disabled(index <= session.headerRow)
         }
     }
 }

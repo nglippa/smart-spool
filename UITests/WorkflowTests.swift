@@ -54,8 +54,9 @@ final class WorkflowTests: XCTestCase {
 
     private func field(_ label: String) -> XCUIElement { app.sheets.textFields[label] }
 
-    private func type(_ text: String, into label: String) {
-        let element = field(label)
+    private func type(_ text: String, into label: String) { enter(text, in: field(label), label) }
+
+    private func enter(_ text: String, in element: XCUIElement, _ label: String) {
         XCTAssertTrue(element.waitForExistence(timeout: 5), "No field “\(label)”")
         element.click()
         // Typing before focus arrives loses characters.
@@ -83,6 +84,41 @@ final class WorkflowTests: XCTestCase {
     }
 
     private func go(_ number: String) { app.typeKey(number, modifierFlags: .command) }
+
+    /// A spool in the gallery.
+    private func tile(_ text: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// A print's name in the History table.
+    private func printRow(_ name: String) -> XCUIElement {
+        app.windows.staticTexts.matching(NSPredicate(format: "value == %@", name)).firstMatch
+    }
+
+    /// Only for items of an open context menu: the menu bar holds the same titles once a spool is selected.
+    private func choose(menuItem title: String) {
+        let item = app.menuItems[title].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "No menu item “\(title)”")
+        item.click()
+    }
+
+    private func recordPrint(_ name: String, grams: String, from color: String) {
+        app.typeKey("n", modifierFlags: [.command, .shift])
+        type(name, into: "Name")
+        app.sheets.popUpButtons.firstMatch.click()
+        app.menuItems.matching(NSPredicate(format: "title CONTAINS %@", color)).firstMatch.click()
+        type(grams, into: "Filament used or expected (g)")
+        app.sheets.buttons["Record and Deduct"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    /// A tick box, which SwiftUI draws as a switch inside a grouped form.
+    private func tick(_ identifier: String) {
+        let checkBox = app.sheets.checkBoxes[identifier]
+        let toggle = checkBox.waitForExistence(timeout: 5) ? checkBox : app.sheets.switches[identifier]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "No toggle “\(identifier)”")
+        toggle.click()
+    }
 
     func testAddSpoolWeighItAndKeepItAfterRelaunch() {
         launch()
@@ -240,11 +276,12 @@ final class WorkflowTests: XCTestCase {
         launch()
         openImport(csv)
 
-        press()  // Table
-        press()  // Columns
+        press()  // Table and columns
         press()  // Check: the heading states the unit
         press()  // Preview
         XCTAssertTrue(app.sheets.buttons["Import 2 Spools"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.sheets.buttons["import.import"].isEnabled, "It would assume the spool size")
+        tick("import.acknowledgeSize")
         press("import.import")
         press("import.done")
         XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
@@ -256,16 +293,16 @@ final class WorkflowTests: XCTestCase {
         let csv = try spreadsheet(ambiguousWeights)
         launch()
         openImport(csv)
-        press()  // Table
         XCTAssertTrue(shows("Needs your answer"))
         XCTAssertFalse(app.sheets.buttons["import.continue"].isEnabled, "It would guess the weight")
         choose("Remaining weight", forColumn: 3)
-        press()  // Columns
+        press()  // Table and columns
         XCTAssertTrue(app.sheets.buttons["import.unit.confirm"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.sheets.buttons["import.continue"].isEnabled, "It would assume the unit")
         press("import.unit.confirm")
         press()  // Check
         press()  // Preview
+        tick("import.acknowledgeSize")
         press("import.import")
         press("import.done")
         XCTAssertTrue(shows("640 g"))
@@ -279,13 +316,13 @@ final class WorkflowTests: XCTestCase {
         ])
         launch()
         openImport(csv)
-        press()  // Table
-        press()  // Columns
+        press()  // Table and columns
         press()  // Check
         type("350", into: "import.correction.3.3")
         press("import.apply.3.3")
         press()  // Preview
         XCTAssertTrue(app.sheets.buttons["Import 3 Spools"].waitForExistence(timeout: 5))
+        tick("import.acknowledgeSize")
         press("import.import")
         press("import.done")
         XCTAssertTrue(shows("350 g"))
@@ -295,20 +332,83 @@ final class WorkflowTests: XCTestCase {
         let csv = try spreadsheet(ambiguousWeights)
         launch()
         openImport(csv)
-        press()  // Table
         choose("Remaining weight", forColumn: 3)
-        press()  // Columns
+        press()  // Table and columns
         press("import.unit.confirm")
         press("import.back")
+        XCTAssertTrue(column(3).waitForExistence(timeout: 5))
         XCTAssertEqual(column(3).value as? String, "Remaining weight")
-        press("import.back")
-        press()  // Table
+        press("import.back")  // To the file
+        press()
+        XCTAssertTrue(column(3).waitForExistence(timeout: 5))
         XCTAssertEqual(column(3).value as? String, "Remaining weight")
-        press()  // Columns
+        press()  // Table and columns
         XCTAssertTrue(app.sheets.popUpButtons["import.unit"].waitForExistence(timeout: 5), "Asked about the unit again")
         press("import.cancel")
         XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertTrue(shows("Welcome to SmartSpool"), "Cancelling must add nothing")
+    }
+
+    private let labelledWeights = ["Brand,Material,Color,Amount Left (g)", "Prusament,PETG,Orange,640"]
+
+    /// From the table and columns step to an imported inventory, for one row without a spool size.
+    private func finishImport() {
+        press()  // Table and columns
+        press()  // Check
+        press()  // Preview
+        tick("import.acknowledgeSize")
+        press("import.import")
+        press("import.done")
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+    }
+
+    func testImportWithAChangedColumnMapping() throws {
+        let csv = try spreadsheet(labelledWeights)
+        launch()
+        openImport(csv)
+        choose("Product name", forColumn: 2)
+        XCTAssertEqual(column(2).value as? String, "Product name")
+        finishImport()
+        // The colour word became the product name, so it replaces the material in the spool's name.
+        XCTAssertTrue(tile("Prusament Orange, PETG, 640 g left").waitForExistence(timeout: 5))
+    }
+
+    func testImportPastedCells() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(
+            "Brand\tMaterial\tColor\tAmount Left (g)\nPrusament\tPETG\tOrange\t640", forType: .string)
+        launch()
+        app.typeKey("i", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.sheets.buttons["import.paste"].waitForExistence(timeout: 10))
+        app.typeKey("v", modifierFlags: .command)
+        XCTAssertTrue(column(0).waitForExistence(timeout: 10), "Nothing was pasted")
+        finishImport()
+        XCTAssertTrue(tile("Orange, PETG, 640 g left").waitForExistence(timeout: 5))
+    }
+
+    func testSavedImportChoicesApplyToASimilarSheet() throws {
+        let first = try spreadsheet(labelledWeights)
+        launch()
+        openImport(first)
+        choose("Product name", forColumn: 2)
+        press()  // Table and columns
+        press()  // Check
+        press()  // Preview
+        app.sheets.buttons["Save These Choices…"].click()
+        enter("Shelf list", in: app.popovers.textFields.firstMatch, "Name for these choices")
+        app.popovers.buttons["Save"].click()
+        XCTAssertTrue(shows("Saved as"))
+        tick("import.acknowledgeSize")
+        press("import.import")
+        press("import.done")
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+
+        openImport(try spreadsheet(["Brand,Material,Color,Amount Left (g)", "Overture,PLA,Black,820"]))
+        XCTAssertTrue(column(2).waitForExistence(timeout: 10))
+        XCTAssertNotEqual(column(2).value as? String, "Product name", "Choices must not apply unasked")
+        press("import.profile.use")
+        XCTAssertTrue(shows("Using your saved choices"))
+        XCTAssertEqual(column(2).value as? String, "Product name")
     }
 
     func testInvalidInputIsExplainedAndNothingIsSaved() {
@@ -332,6 +432,109 @@ final class WorkflowTests: XCTestCase {
             let window = app.windows.matching(NSPredicate(format: "title BEGINSWITH %@", title)).firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 5), "⌘\(number) did not open \(title)")
         }
+    }
+
+    func testRecordAPrintFromASpoolsContextMenu() {
+        launch()
+        addSpool(maker: "Polymaker", color: "Sakura Pink")
+        go("2")
+        XCTAssertTrue(tile("Sakura Pink").waitForExistence(timeout: 5))
+        tile("Sakura Pink").rightClick()
+        choose(menuItem: "Record Manual Print…")
+        let picker = app.sheets.popUpButtons.firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let chosen = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value CONTAINS 'Sakura Pink'"), object: picker)
+        XCTAssertEqual(XCTWaiter().wait(for: [chosen], timeout: 5), .completed, "The spool was not preselected")
+        type("Gift box", into: "Name")
+        type("100", into: "Filament used or expected (g)")
+        app.sheets.buttons["Record and Deduct"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(shows("900 g left"))
+    }
+
+    func testEditingAFinishedPrintMovesTheBalance() {
+        launch()
+        addSpool(maker: "Polymaker", color: "Sakura Pink")
+        recordPrint("Gift box", grams: "120", from: "Sakura Pink")
+        go("4")
+        XCTAssertTrue(printRow("Gift box").waitForExistence(timeout: 5))
+        printRow("Gift box").doubleClick()
+        type("150", into: "Filament used (g)")
+        XCTAssertTrue(app.sheets.descendants(matching: .any).matching(identifier: "correction.effect").firstMatch
+            .waitForExistence(timeout: 5))
+        // Wait for the preview of the whole number, not of the digits typed on the way.
+        XCTAssertTrue(shows("880 g → 850 g"))
+        press("Save Changes")
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        go("2")
+        XCTAssertTrue(shows("850 g left"))
+    }
+
+    func testDeletingAPrintReturnsFilamentAndRestoringTakesItAgain() {
+        launch()
+        addSpool(maker: "Polymaker", color: "Sakura Pink")
+        recordPrint("Gift box", grams: "120", from: "Sakura Pink")
+        go("4")
+        XCTAssertTrue(printRow("Gift box").waitForExistence(timeout: 5))
+        printRow("Gift box").click()
+        app.toolbars.buttons["Delete"].click()
+        XCTAssertTrue(shows("880 g → 1 kg"), "No preview of the returned filament")
+        press("Delete Print")
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        go("2")
+        XCTAssertTrue(shows("1 kg left"))
+
+        go("4")
+        app.radioButtons["Deleted"].click()
+        app.buttons["Restore…"].click()
+        XCTAssertTrue(shows("1 kg → 880 g"), "No preview of the filament taken again")
+        press("Restore Print")
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        go("2")
+        XCTAssertTrue(shows("880 g left"))
+    }
+
+    func testDeletingAPrintFromBeforeAWeighingKeepsTheWeighedAmount() {
+        launch()
+        addSpool(maker: "Eryone", color: "Matte Green")
+        recordPrint("Vase", grams: "120", from: "Matte Green")
+        go("2")
+        tile("Matte Green").click()
+        app.buttons["Weigh…"].firstMatch.click()
+        type("1000", into: "Scale reading, spool and filament (g)")
+        app.sheets.buttons["Record Weight"].click()
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(shows("800 g left"))
+
+        go("4")
+        XCTAssertTrue(printRow("Vase").waitForExistence(timeout: 5))
+        printRow("Vase").rightClick()
+        choose(menuItem: "Delete Print…")
+        XCTAssertTrue(shows("already allows for this print"), "It did not explain why nothing moves")
+        let confirm = app.sheets.buttons["Delete Print"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertFalse(confirm.isEnabled, "It would delete without the explanation being accepted")
+        tick("correction.accept")
+        press("Delete Print")
+        XCTAssertTrue(app.sheets.firstMatch.waitForNonExistence(timeout: 5))
+        go("2")
+        XCTAssertTrue(shows("800 g left"), "The weighed amount must be kept")
+    }
+
+    func testViewPrintHistoryFromASpoolShowsOnlyItsPrints() {
+        launch()
+        addSpool(maker: "Polymaker", color: "Sakura Pink")
+        addSpool(maker: "Eryone", color: "Matte Green")
+        recordPrint("Gift box", grams: "20", from: "Sakura Pink")
+        recordPrint("Vase", grams: "30", from: "Matte Green")
+        go("2")
+        XCTAssertTrue(tile("Sakura Pink").waitForExistence(timeout: 5))
+        tile("Sakura Pink").rightClick()
+        choose(menuItem: "View Print History")
+        XCTAssertTrue(shows("Prints using Polymaker"))
+        XCTAssertTrue(printRow("Gift box").waitForExistence(timeout: 5))
+        XCTAssertTrue(printRow("Vase").waitForNonExistence(timeout: 5), "The other spool's print is still listed")
     }
 
     func testSpoolLinkOpensThatSpool() throws {

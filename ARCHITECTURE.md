@@ -33,7 +33,11 @@ The brief allowed either with a documented reason. SmartSpool needs guarantees f
 - a consistent single-file backup (`VACUUM INTO`);
 - explicit, forward-only migrations (`PRAGMA user_version`, application id `SSPL`).
 
-It uses the system `libsqlite3`; there is no third-party dependency.
+It uses the system `libsqlite3`.
+
+The one third-party dependency is [Sparkle](https://sparkle-project.org) (MIT, pinned in `project.yml`), for
+in-app updates. Each update is verified against an EdDSA public key in the app, since there is no Apple
+Developer ID. The ad-hoc signed app therefore disables library validation so it can load the framework.
 
 ## Inventory invariants
 
@@ -73,5 +77,12 @@ waiting job could be the same one (`PrintMatching.canRecordAsNew`).
 
 ## Upgrades
 
-Migrations run at launch after copying the database to `SmartSpool-before-upgrade-vN.smartspool`. Add new
-migrations to `Schema.swift`; never edit a shipped one.
+Migrations run at launch after copying the database to `SmartSpool-before-upgrade-vN-<date>-<time>.smartspool`.
+The copy is made under the write lock, written in full and checked (integrity, version, row counts) before it
+takes that name, and nothing is migrated without it. A migration that
+fails is rolled back and reported as `upgradeFailed`, which offers no restore. Add new migrations to
+`Schema.swift`; never edit a shipped one.
+
+Finished prints are corrected, deleted and restored in `InventoryStore+Revisions.swift`; the rules are in
+[the design note](docs/superpowers/specs/2026-12-27-beta-feedback-design.md). Preview runs the real change
+in a transaction and rolls it back.

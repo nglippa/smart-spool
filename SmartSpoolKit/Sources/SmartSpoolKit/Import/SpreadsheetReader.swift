@@ -62,6 +62,21 @@ public enum SpreadsheetReader {
         return [Sheet(name: url.deletingPathExtension().lastPathComponent, rows: try parse(text, extension: ext, name: name))]
     }
 
+    /// Cells copied from a spreadsheet, which arrive as tab-separated text. Text without a tab is read
+    /// like a CSV file.
+    public static func read(pastedText: String) throws -> [Sheet] {
+        let name = "Pasted cells"
+        guard pastedText.utf8.count <= maximumFileSize else {
+            throw ImportError("The pasted text is too large to import (over 30 MB).")
+        }
+        let text = String(pastedText.drop { $0 == "\u{FEFF}" })
+        let rows = try parse(text, extension: text.contains("\t") ? "tsv" : "", name: name)
+        guard rows.contains(where: { $0.contains { !$0.allSatisfy(\.isWhitespace) } }) else {
+            throw ImportError("There is nothing to paste. Copy the cells in your spreadsheet first, then paste.")
+        }
+        return [Sheet(name: name, rows: rows)]
+    }
+
     static func decodeText(_ data: Data, name: String) throws -> String {
         let notText = ImportError("“\(name)” is not a spreadsheet SmartSpool can read. Use a .csv or .xlsx file.")
         if data.starts(with: [0xEF, 0xBB, 0xBF]) {
@@ -127,6 +142,26 @@ public enum SpreadsheetReader {
         return best.delimiter
     }
 
+    /// Tab-separated text often holds a stray quote, such as an inch mark. A quote wraps a cell only when
+    /// its partner ends that cell; otherwise it is part of the text.
+    private static func closesCell(_ scalars: ArraySlice<Unicode.Scalar>, from opening: Int) -> Bool {
+        var index = opening + 1
+        while index < scalars.endIndex {
+            let scalar = scalars[index]
+            let next = index + 1
+            if scalar == "\"" {
+                if next < scalars.endIndex && scalars[next] == "\"" {
+                    index += 2
+                    continue
+                }
+                return next == scalars.endIndex || scalars[next] == "\t" || scalars[next] == "\r" || scalars[next] == "\n"
+            }
+            if scalar == "\t" { return false }
+            index = next
+        }
+        return false
+    }
+
     /// RFC 4180. Returns `nil` for an unterminated quote unless `lenient`.
     private static func records(
         _ scalars: ArraySlice<Unicode.Scalar>, delimiter: Unicode.Scalar, limit: Int, lenient: Bool = false
@@ -161,7 +196,7 @@ public enum SpreadsheetReader {
                 } else {
                     field.append(scalar)
                 }
-            } else if scalar == "\"" && field.isEmpty {
+            } else if scalar == "\"" && field.isEmpty && (delimiter != "\t" || closesCell(scalars, from: index)) {
                 quoted = true
             } else if scalar == delimiter {
                 endField()

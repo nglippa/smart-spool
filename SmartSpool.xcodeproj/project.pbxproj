@@ -15,6 +15,8 @@
 		21F1020D55672B64D3A9A195 /* PrinterMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2556D03BAECD51F21209C46A /* PrinterMonitor.swift */; };
 		34EA7A8469A48A24506F44A5 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 004D7B31DBF32C89528F2032 /* SettingsView.swift */; };
 		3A9DD48A8131ED928F75F166 /* PrintersView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2281242344097B34789057F /* PrintersView.swift */; };
+		3D9A50CB10372E6498949764 /* Sparkle-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 3EC6D44A130E99AA1E683DDB /* Sparkle-LICENSE.txt */; };
+		3E9CD37A2A52B17D13E5EDB7 /* CorrectionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AB7FF8B397E00A93B00DE20 /* CorrectionSheet.swift */; };
 		40B8F21C3F9F7DCD19E23FDF /* WorkflowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E68FF3B614D791137E18A5A0 /* WorkflowTests.swift */; };
 		46D091EBC718048F6D5F545F /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EF98BCDD20E8121BDBB4672 /* main.swift */; };
 		482A6DA0AD26C3D732B01A81 /* OverviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C920885A2DA3A3295AFCB52 /* OverviewView.swift */; };
@@ -26,13 +28,17 @@
 		52DBB02070F98AB014045497 /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA4AE2F72DB0B1BD213B8C3A /* HistoryView.swift */; };
 		5539F3E324D638008EAC8E3C /* InboxWatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 478EEF2927D401E5C21E33AA /* InboxWatcher.swift */; };
 		55E6A7B5A43B66901399568E /* smartspool-hook in Embed Dependencies */ = {isa = PBXBuildFile; fileRef = 40A20F5C0E3DE096FA9CB5CC /* smartspool-hook */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		658FA35291033987E9981918 /* Updater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0996BED1AF769DDE8C91E2DC /* Updater.swift */; };
 		762050FD75638D28B51A5FA9 /* AppModel+Files.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4212BF92FAA9F9058CFFEA4E /* AppModel+Files.swift */; };
+		8094008359C47CEFCCA85DBC /* SpoolMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05D6B5D85BA29034A38CFCAA /* SpoolMenu.swift */; };
 		80CB0CF3B8C7A4E2ABC7D091 /* MockPrusaLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53A2A8E37A40675A2B222632 /* MockPrusaLink.swift */; };
+		98D0E63101A0A01255C19827 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = DF1FB7EC62D292983B555FD2 /* Sparkle */; };
 		A45643D713B4D0136CF10E37 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 462949E0166383CF80B550F1 /* Components.swift */; };
 		A5B89D6209C5AA6D6701F1A6 /* SmartSpoolKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9E44BA087877F377F8816F77 /* SmartSpoolKit */; };
 		ACDDE8493CCA86B5EDCF26AE /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 821FCB16A15F4C2100BC7723 /* AppModel.swift */; };
 		B7741E71DB996289EC38F2DC /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9930F8AF3DC62E15C7C9DA0D /* RootView.swift */; };
 		BD07CCFD97C01BEB6F1C0786 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B407B34E35131AA827BA600 /* LibraryView.swift */; };
+		C0665CED9A09713E778F714B /* UpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E551547A60DF09CBF44498DF /* UpdateTests.swift */; };
 		D32CB654519F914760971423 /* PrintSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C6A886CF38626BD1DA832A1 /* PrintSheets.swift */; };
 		E97C7E87FF16C29C5B84E85E /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 61B0CC5D6EEF379DDF093C73 /* Assets.xcassets */; };
 		EC6726C2C88DCA380CBCFF02 /* SmartSpoolKit in Frameworks */ = {isa = PBXBuildFile; productRef = 1EFD4158867213EB55541007 /* SmartSpoolKit */; };
@@ -79,11 +85,14 @@
 
 /* Begin PBXFileReference section */
 		004D7B31DBF32C89528F2032 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		05D6B5D85BA29034A38CFCAA /* SpoolMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoolMenu.swift; sourceTree = "<group>"; };
+		0996BED1AF769DDE8C91E2DC /* Updater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Updater.swift; sourceTree = "<group>"; };
 		1C6A886CF38626BD1DA832A1 /* PrintSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintSheets.swift; sourceTree = "<group>"; };
 		1F79842069368BDE510990E2 /* SmartSpoolKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SmartSpoolKit; path = SmartSpoolKit; sourceTree = SOURCE_ROOT; };
 		2556D03BAECD51F21209C46A /* PrinterMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrinterMonitor.swift; sourceTree = "<group>"; };
 		270CB0CCA31AE520EA62B820 /* SmartSpoolUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SmartSpoolUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2EF98BCDD20E8121BDBB4672 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		3EC6D44A130E99AA1E683DDB /* Sparkle-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Sparkle-LICENSE.txt"; sourceTree = "<group>"; };
 		40A20F5C0E3DE096FA9CB5CC /* smartspool-hook */ = {isa = PBXFileReference; includeInIndex = 0; path = "smartspool-hook"; sourceTree = BUILT_PRODUCTS_DIR; };
 		4212BF92FAA9F9058CFFEA4E /* AppModel+Files.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Files.swift"; sourceTree = "<group>"; };
 		462949E0166383CF80B550F1 /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
@@ -92,8 +101,10 @@
 		57F4333ED465796C07338C7E /* SpoolSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoolSheets.swift; sourceTree = "<group>"; };
 		5A67BA8F20335B9E7638293E /* SpreadsheetImportHelp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpreadsheetImportHelp.swift; sourceTree = "<group>"; };
 		61B0CC5D6EEF379DDF093C73 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6AB7FF8B397E00A93B00DE20 /* CorrectionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CorrectionSheet.swift; sourceTree = "<group>"; };
 		6D91B4B83B6F95EC696B65EB /* SmartSpoolAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SmartSpoolAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		821FCB16A15F4C2100BC7723 /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
+		85665CAE8ECD404A29F2896F /* SmartSpool.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SmartSpool.entitlements; sourceTree = "<group>"; };
 		8C920885A2DA3A3295AFCB52 /* OverviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OverviewView.swift; sourceTree = "<group>"; };
 		8CF91750ADA49A01F25E96AA /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
 		8F8B354BEB65D83F094E6559 /* LabelSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LabelSheet.swift; sourceTree = "<group>"; };
@@ -108,6 +119,7 @@
 		C5A9B5ED5FD0873396B068B9 /* SmartSpool.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SmartSpool.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C7DE2F9237A46579E55E74E0 /* SpoolInspector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpoolInspector.swift; sourceTree = "<group>"; };
 		D3D308DAC0340E78CEAAB1D5 /* AnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsView.swift; sourceTree = "<group>"; };
+		E551547A60DF09CBF44498DF /* UpdateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateTests.swift; sourceTree = "<group>"; };
 		E68FF3B614D791137E18A5A0 /* WorkflowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowTests.swift; sourceTree = "<group>"; };
 		FA4AE2F72DB0B1BD213B8C3A /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -118,6 +130,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				EC6726C2C88DCA380CBCFF02 /* SmartSpoolKit in Frameworks */,
+				98D0E63101A0A01255C19827 /* Sparkle in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -144,6 +157,7 @@
 			isa = PBXGroup;
 			children = (
 				53A2A8E37A40675A2B222632 /* MockPrusaLink.swift */,
+				E551547A60DF09CBF44498DF /* UpdateTests.swift */,
 				E68FF3B614D791137E18A5A0 /* WorkflowTests.swift */,
 			);
 			path = UITests;
@@ -185,7 +199,9 @@
 				478EEF2927D401E5C21E33AA /* InboxWatcher.swift */,
 				B2567CDAEC3ADC0C40F3EFD3 /* Info.plist */,
 				2556D03BAECD51F21209C46A /* PrinterMonitor.swift */,
+				85665CAE8ECD404A29F2896F /* SmartSpool.entitlements */,
 				BE15D18C234A0E87AED8C468 /* SmartSpoolApp.swift */,
+				0996BED1AF769DDE8C91E2DC /* Updater.swift */,
 				85AD0F2312C810F8B19DC074 /* Resources */,
 				B1197487B1CE01F18BFC178E /* Views */,
 			);
@@ -216,6 +232,7 @@
 			isa = PBXGroup;
 			children = (
 				61B0CC5D6EEF379DDF093C73 /* Assets.xcassets */,
+				3EC6D44A130E99AA1E683DDB /* Sparkle-LICENSE.txt */,
 			);
 			path = Resources;
 			sourceTree = "<group>";
@@ -225,6 +242,7 @@
 			children = (
 				D3D308DAC0340E78CEAAB1D5 /* AnalyticsView.swift */,
 				462949E0166383CF80B550F1 /* Components.swift */,
+				6AB7FF8B397E00A93B00DE20 /* CorrectionSheet.swift */,
 				FA4AE2F72DB0B1BD213B8C3A /* HistoryView.swift */,
 				C45572E13A02ACAECCA92AF6 /* JobsView.swift */,
 				8F8B354BEB65D83F094E6559 /* LabelSheet.swift */,
@@ -235,6 +253,7 @@
 				9930F8AF3DC62E15C7C9DA0D /* RootView.swift */,
 				004D7B31DBF32C89528F2032 /* SettingsView.swift */,
 				C7DE2F9237A46579E55E74E0 /* SpoolInspector.swift */,
+				05D6B5D85BA29034A38CFCAA /* SpoolMenu.swift */,
 				57F4333ED465796C07338C7E /* SpoolSheets.swift */,
 				5A67BA8F20335B9E7638293E /* SpreadsheetImportHelp.swift */,
 				AEDE7981908FD306A7B138EB /* SpreadsheetImportSheet.swift */,
@@ -278,6 +297,7 @@
 			name = SmartSpool;
 			packageProductDependencies = (
 				1EFD4158867213EB55541007 /* SmartSpoolKit */,
+				DF1FB7EC62D292983B555FD2 /* Sparkle */,
 			);
 			productName = SmartSpool;
 			productReference = C5A9B5ED5FD0873396B068B9 /* SmartSpool.app */;
@@ -374,6 +394,7 @@
 			mainGroup = 643F739C482FD2A953F065FF;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
+				12374FDDF2D80CB297C62A9F /* XCRemoteSwiftPackageReference "Sparkle" */,
 				F707F3C4B2B69887BCF87D62 /* XCLocalSwiftPackageReference "SmartSpoolKit" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -395,6 +416,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E97C7E87FF16C29C5B84E85E /* Assets.xcassets in Resources */,
+				3D9A50CB10372E6498949764 /* Sparkle-LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -409,6 +431,7 @@
 				762050FD75638D28B51A5FA9 /* AppModel+Files.swift in Sources */,
 				ACDDE8493CCA86B5EDCF26AE /* AppModel.swift in Sources */,
 				A45643D713B4D0136CF10E37 /* Components.swift in Sources */,
+				3E9CD37A2A52B17D13E5EDB7 /* CorrectionSheet.swift in Sources */,
 				51FB948572CF38FAB543CF4C /* DemoData.swift in Sources */,
 				52DBB02070F98AB014045497 /* HistoryView.swift in Sources */,
 				5539F3E324D638008EAC8E3C /* InboxWatcher.swift in Sources */,
@@ -423,9 +446,11 @@
 				34EA7A8469A48A24506F44A5 /* SettingsView.swift in Sources */,
 				1BD7636D3671CCCF6E54AC29 /* SmartSpoolApp.swift in Sources */,
 				4F0DB2B73BA8C83453819BC2 /* SpoolInspector.swift in Sources */,
+				8094008359C47CEFCCA85DBC /* SpoolMenu.swift in Sources */,
 				20D88F022353BA54DB2D6B94 /* SpoolSheets.swift in Sources */,
 				0A67E96C0AC1CCCB7A24E643 /* SpreadsheetImportHelp.swift in Sources */,
 				4FF5394C1FD3680E37634064 /* SpreadsheetImportSheet.swift in Sources */,
+				658FA35291033987E9981918 /* Updater.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -442,6 +467,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				80CB0CF3B8C7A4E2ABC7D091 /* MockPrusaLink.swift in Sources */,
+				C0665CED9A09713E778F714B /* UpdateTests.swift in Sources */,
 				40B8F21C3F9F7DCD19E23FDF /* WorkflowTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -514,14 +540,18 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/SmartSpool.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = dev.lippalabs.smartspool;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SMARTSPOOL_BUNDLE_ID)";
 				SDKROOT = macosx;
+				SMARTSPOOL_BUNDLE_ID = dev.lippalabs.smartspool;
+				SPARKLE_FEED_URL = "https://raw.githubusercontent.com/nglippa/smart-spool/main/appcast.xml";
+				SPARKLE_PUBLIC_KEY = "BjTQs62NmYNLM5r8CADG1apzjPVS5QUl5TZk1CYYgMA=";
 			};
 			name = Release;
 		};
@@ -529,14 +559,18 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/SmartSpool.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = App/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = dev.lippalabs.smartspool;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(SMARTSPOOL_BUNDLE_ID)";
 				SDKROOT = macosx;
+				SMARTSPOOL_BUNDLE_ID = dev.lippalabs.smartspool;
+				SPARKLE_FEED_URL = "https://raw.githubusercontent.com/nglippa/smart-spool/main/appcast.xml";
+				SPARKLE_PUBLIC_KEY = "BjTQs62NmYNLM5r8CADG1apzjPVS5QUl5TZk1CYYgMA=";
 			};
 			name = Debug;
 		};
@@ -607,7 +641,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -628,7 +662,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -677,7 +711,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 4;
 				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -692,7 +726,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 15.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -793,6 +827,17 @@
 		};
 /* End XCLocalSwiftPackageReference section */
 
+/* Begin XCRemoteSwiftPackageReference section */
+		12374FDDF2D80CB297C62A9F /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = exactVersion;
+				version = 2.11.1;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
 /* Begin XCSwiftPackageProductDependency section */
 		1EFD4158867213EB55541007 /* SmartSpoolKit */ = {
 			isa = XCSwiftPackageProductDependency;
@@ -805,6 +850,11 @@
 		C4D84965B73C43CDA65CBE1C /* SmartSpoolKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = SmartSpoolKit;
+		};
+		DF1FB7EC62D292983B555FD2 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 12374FDDF2D80CB297C62A9F /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

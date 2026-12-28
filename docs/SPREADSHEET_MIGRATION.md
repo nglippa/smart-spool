@@ -12,9 +12,12 @@ Do this once, with the spreadsheet you actually use. The spreadsheet is only rea
 
 ## Import
 
-1. **File ▸ Import Spreadsheet…** and choose the file.
-2. Check the worksheet, the heading row and every column match. A column headed only "Spool Weight" can mean
-   the full roll or the empty reel, so SmartSpool asks.
+1. **File ▸ Import Spreadsheet…** and choose the file, or copy the cells and press **Paste From
+   Spreadsheet**.
+   If your sheet has a column for each spool, SmartSpool shows one row per spool. Check each spool's "Used"
+   figure against your totals row.
+2. Check the worksheet, the heading row and the choice above every column. A column headed only "Spool
+   Weight" can mean the full roll or the empty reel, so SmartSpool asks.
 3. Answer the weight unit and check the date order.
 4. In the preview, read each note. "Assuming 1 kg" means a spool's original weight was not found.
 5. Fix or leave out every row with a problem, and check that the rows left out as totals or headings are not

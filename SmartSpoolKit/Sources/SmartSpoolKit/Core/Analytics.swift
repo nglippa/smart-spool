@@ -215,7 +215,7 @@ extension LibrarySnapshot {
     /// Slicer-estimated time of completed prints.
     public var completedPrintSeconds: Int {
         executions.filter { $0.state == .completed }
-            .compactMap { job($0.jobID)?.metadata.estimatedSeconds }
+            .compactMap { seconds(of: $0) }
             .reduce(0, +)
     }
 }

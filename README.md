@@ -25,6 +25,7 @@ and click **Open Anyway**. Printer status has not been tried on a real printer.
 |---|---|
 | Installing and removing | [docs/INSTALL.md](docs/INSTALL.md) |
 | Using the app | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
+| Publishing an update | [docs/RELEASING.md](docs/RELEASING.md) |
 | Connecting PrusaSlicer | [docs/PRUSASLICER.md](docs/PRUSASLICER.md) |
 | Flashforge Adventurer 5M / 5M Pro | [docs/FLASHFORGE.md](docs/FLASHFORGE.md) |
 | How it is built | [ARCHITECTURE.md](ARCHITECTURE.md) |
@@ -50,5 +51,6 @@ Launch flags for development: `--demo` (sample data in memory, nothing saved), `
 
 ## Third-party software
 
-None is bundled. SmartSpool uses Apple's system frameworks and the SQLite library that ships with macOS
+[Sparkle](https://sparkle-project.org) (MIT license, in `App/Resources/Sparkle-LICENSE.txt`) provides in-app
+updates. Otherwise SmartSpool uses Apple's system frameworks and the SQLite library that ships with macOS
 (public domain).

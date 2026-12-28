@@ -123,7 +123,8 @@ public enum PrintMatching {
     public static func openPrint(for report: PrinterSuggestion, in snapshot: LibrarySnapshot) -> PrintExecution? {
         let open = snapshot.executions.filter { !$0.state.isFinished }
         if let linked = open.first(where: { isLinked($0, to: report) }) { return linked }
-        if snapshot.executions.contains(where: { isLinked($0, to: report) }) { return nil }
+        // A deleted print was still dealt with; its report must not be offered again.
+        if (snapshot.executions + snapshot.deletedExecutions).contains(where: { isLinked($0, to: report) }) { return nil }
         guard let name = report.fileName.map(stem) else { return nil }
         let candidates = open.filter {
             // A report can never refer to a print queued after it arrived.
@@ -135,7 +136,7 @@ public enum PrintMatching {
     /// Whether this report may be recorded as a new print. Not while a print that could be the same one is
     /// waiting, nor once the report's own print is recorded: either could deduct one physical print twice.
     public static func canRecordAsNew(_ report: PrinterSuggestion, in snapshot: LibrarySnapshot) -> Bool {
-        if snapshot.executions.contains(where: { isLinked($0, to: report) }) { return false }
+        if (snapshot.executions + snapshot.deletedExecutions).contains(where: { isLinked($0, to: report) }) { return false }
         guard let name = report.fileName.map(stem) else { return true }
         return !snapshot.executions.contains {
             !$0.state.isFinished && $0.printerJobID == nil && isNamed(snapshot.job($0.jobID), name)

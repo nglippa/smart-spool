@@ -9,6 +9,8 @@ public enum DatabaseHealth: Equatable, Sendable {
     case missing
     /// Written by a later version of the app.
     case newer
+    /// Sound, but this version's upgrade of it does not work.
+    case upgradeFailed
 }
 
 extension InventoryStore {
@@ -138,6 +140,10 @@ extension InventoryStore {
 
     /// Looks at a database without opening the real files, which could rewrite them.
     public static func inspect(databaseAt url: URL, backups: URL) async -> DatabaseHealth {
+        await inspect(databaseAt: url, backups: backups, migrations: Schema.migrations)
+    }
+
+    static func inspect(databaseAt url: URL, backups: URL, migrations: [String]) async -> DatabaseHealth {
         let manager = FileManager.default
         // A link must not be measured, or copied, in place of the file it points to.
         let url = url.resolvingSymlinksInPath()
@@ -166,14 +172,16 @@ extension InventoryStore {
         do {
             let probe = try SQLiteDatabase(path: copy.path)
             if try probe.scalar("PRAGMA application_id").int == Schema.applicationID,
-                let version = try probe.scalar("PRAGMA user_version").int, version > Schema.migrations.count
+                let version = try probe.scalar("PRAGMA user_version").int, version > migrations.count
             {
                 return .newer
             }
             // Damage can sit in pages that loading never reads but a backup would fail on.
             guard try probe.scalar("PRAGMA integrity_check").text == "ok" else { return .damaged }
-            _ = try await InventoryStore(url: copy).snapshot()
+            _ = try await InventoryStore(url: copy, migrations: migrations).snapshot()
             return .fine
+        } catch InventoryError.upgradeFailed {
+            return .upgradeFailed
         } catch {
             return .damaged
         }

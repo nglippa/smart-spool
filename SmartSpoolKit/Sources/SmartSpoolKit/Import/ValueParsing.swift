@@ -64,6 +64,20 @@ enum ValueParsing {
         return parts[0].count == 1 || (parts[0].count == 2 && parts[1] == "000")
     }
 
+    /// "1,000" or "12,500": a comma with exactly three digits after it, as thousands are written.
+    static func isCommaGrouped(_ text: String) -> Bool {
+        let parts = text.trimmingCharacters(in: .whitespaces).split(separator: ",", omittingEmptySubsequences: false)
+        return parts.count == 2 && (1...3).contains(parts[0].count) && parts[0].first != "0" && parts[1].count == 3
+            && parts.allSatisfy { $0.allSatisfy(\.isNumber) }
+    }
+
+    /// A comma that can only be a decimal mark, as in "0,75".
+    static func hasDecimalComma(_ text: String) -> Bool {
+        let number = String(text.filter { $0.isNumber || $0 == "," || $0 == "." })
+        return number.filter { $0 == "," }.count == 1 && !number.contains(".") && number.last != ","
+            && !isCommaGrouped(number)
+    }
+
     static func weight(_ text: String, unit: WeightUnit) -> Weight? {
         var value = text.trimmingCharacters(in: .whitespaces).lowercased()
         if value.hasSuffix("%") {

@@ -197,7 +197,7 @@ extension InventoryStore {
     public func reopen(_ executionID: UUID) throws {
         try database.transaction {
             var execution = try storedExecution(executionID)
-            guard execution.state.isFinished else {
+            guard execution.state.isFinished, execution.deletedAt == nil else {
                 throw InventoryError.invalid("Only finished prints can be reopened.")
             }
             let open = try database.query(
@@ -227,6 +227,9 @@ extension InventoryStore {
                 throw InventoryError.invalid(
                     "This job has inventory history, so it is kept. Reopen its prints to return the filament.")
             }
+            guard try executions(of: jobID).allSatisfy({ $0.deletedAt == nil }) else {
+                throw InventoryError.invalid("A deleted print of this job can still be restored, so the job is kept.")
+            }
             try database.query("DELETE FROM executions WHERE job_id = ?", [.uuid(jobID)])
             try database.query("DELETE FROM jobs WHERE id = ?", [.uuid(jobID)])
         }
@@ -234,7 +237,7 @@ extension InventoryStore {
 
     // MARK: - Internals
 
-    private func storedExecution(_ id: UUID) throws -> PrintExecution {
+    func storedExecution(_ id: UUID) throws -> PrintExecution {
         try record(PrintExecution.self, from: "executions", id: id, named: "The print")
     }
 
@@ -249,7 +252,7 @@ extension InventoryStore {
             [.uuid(execution.id), .uuid(execution.jobID), try encode(execution)])
     }
 
-    private func write(_ execution: PrintExecution) throws {
+    func write(_ execution: PrintExecution) throws {
         try database.query(
             "UPDATE executions SET data = ? WHERE id = ?", [try encode(execution), .uuid(execution.id)])
     }

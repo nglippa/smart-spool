@@ -136,6 +136,28 @@ public enum ColumnMatcher {
         (["diameter"], .diameter), (["nozzle"], .nozzleTemperature), (["bed"], .bedTemperature),
     ]
 
+    private static let countedThings: Set<String> = ["spools", "rolls", "reels"]
+
+    private static let countingWords: Set<String> = [
+        "#", "no", "nr", "number", "quantity", "count", "of", "on", "hand", "owned", "in", "stock", "i", "have", "my",
+        "total", "how", "many", "the", "filament",
+    ]
+
+    /// "# Rolls", "No. of spools", "Spools on hand".
+    private static func isCountHeading(_ normalized: String) -> Bool {
+        let words = tokens(normalized.replacingOccurrences(of: "#", with: " # "))
+        return words.contains(where: countedThings.contains)
+            && words.allSatisfy { countedThings.contains($0) || countingWords.contains($0) }
+    }
+
+    /// The heading talks about counting, though not in words known to mean quantity.
+    private static func mentionsCounting(_ header: String) -> Bool {
+        let words = tokens(header.lowercased().split { !$0.isLetter }.joined(separator: " "))
+        return words.contains {
+            countedThings.contains($0) || ["spool", "roll", "reel", "quantity", "count"].contains($0)
+        }
+    }
+
     private static func tokens(_ text: String) -> [String] {
         text.split(separator: " ").map { abbreviations[String($0)] ?? String($0) }
     }
@@ -171,6 +193,7 @@ public enum ColumnMatcher {
                 }
             }
         }
+        if isCountHeading(normalized) { offer(.quantity, 0.9) }
         if best.isEmpty {
             // One heading, several ideas: "Brand / Maker", "Color & Finish", "Grams left (approx)".
             let present = Set(words)
@@ -223,12 +246,12 @@ public enum ColumnMatcher {
         "siraya tech", "voxelpla", "siddament", "ziro", "gizmo dorks", "novamaker", "ttyt3d",
     ]
 
-    private static let materialWords: Set<String> = [
+    static let materialWords: Set<String> = [
         "pla", "pla+", "petg", "pet", "abs", "asa", "tpu", "tpe", "nylon", "pa", "pa6", "pa12", "pc", "pva", "hips",
         "pctg", "pp", "pom", "peek", "pei",
     ]
 
-    private static let colorWords: Set<String> = [
+    static let colorWords: Set<String> = [
         "black", "white", "grey", "gray", "silver", "red", "orange", "yellow", "green", "blue", "purple", "violet",
         "pink", "brown", "beige", "gold", "bronze", "copper", "cyan", "teal", "turquoise", "magenta", "navy", "lime",
         "olive", "maroon", "ivory", "cream", "natural", "clear", "transparent", "charcoal", "anthracite", "tan",
@@ -343,6 +366,9 @@ public enum ColumnMatcher {
         "in stock",
     ]
 
+    /// Headings that say "weight" and nothing about which one.
+    private static let bareWeights: Set<String> = ["weight", "filament weight", "grams", "g", "kg", "amount"]
+
     /// What the other headings already account for.
     private struct Context {
         var hasEmptySpool: Bool
@@ -378,10 +404,10 @@ public enum ColumnMatcher {
                     confidence: .suggested, field: .emptyWeight, score: 0.6,
                     reason: "The full spool has its own column, so these look like empty reels.")
             }
-            // A bare "Weight" of 500 might be what is left of a kilogram. Only full-looking values, or a
-            // sheet that records the amount left elsewhere, make it the roll size.
-            if profile.looksLikeRollSizes && vague.contains(.originalWeight) && !context.hasOriginal
-                && (context.hasAmount || profile.grams.allSatisfy({ $0 >= 500 }))
+            // A bare "Weight" of 500, 750 or 1000 is just as likely what is left as the roll size, so it is
+            // always asked. A heading that leans towards the full spool is settled by an amount elsewhere.
+            if !bareWeights.contains(spelled) && profile.looksLikeRollSizes && vague.contains(.originalWeight) && !context.hasOriginal
+                && context.hasAmount
             {
                 return Verdict(
                     confidence: .suggested, field: .originalWeight, score: 0.6,
@@ -392,7 +418,7 @@ public enum ColumnMatcher {
                 reason: "“\(column.header)” does not say which weight this is.")
         }
 
-        if guesses.isEmpty { return fromContents(profile) }
+        if guesses.isEmpty { return unnamed(column.header, profile) }
 
         // Values veto headings.
         guesses.removeAll { isAccounting($0.field) && !profile.values.isEmpty && !profile.isNumeric }
@@ -452,6 +478,37 @@ public enum ColumnMatcher {
         return compact.range(
             of: #"(/|per)(100|1)?(kg|kilo|kilogram|g|gr|gram|lb|pound|oz|ounce|m|meter|metre)s?([^a-z]|$)"#,
             options: .regularExpression) != nil
+    }
+
+    /// A heading nothing matches. A column that looks like stock is asked about rather than dropped.
+    private static func unnamed(_ header: String, _ profile: Profile) -> Verdict {
+        if profile.looksLikeCounts && mentionsCounting(header) {
+            return Verdict(
+                confidence: .ambiguous, candidates: [.quantity],
+                reason: "“\(header)” may be a number of spools.")
+        }
+        // Words that often head a column of what is left, or of how many, but too loosely to assume.
+        let loose: [String: SpreadsheetField] = [
+            "remainder": .remainingWeight, "balance": .remainingWeight, "number": .quantity,
+        ]
+        if let field = loose[header.lowercased().split { !$0.isLetter }.joined(separator: " ")], profile.isNumeric,
+            field != .quantity || profile.looksLikeCounts
+        {
+            return Verdict(
+                confidence: .ambiguous, candidates: [field],
+                reason: "“\(header)” may matter. Say what it is, or leave it out.")
+        }
+        // Without a heading, bare numbers that are all roll sizes are probably weights too.
+        let looksLikeWeights =
+            !profile.values.isEmpty
+            && (profile.mostly(profile.weighted)
+                || header.isEmpty && profile.looksLikeRollSizes && profile.numbers.allSatisfy { $0 >= 100 })
+        if looksLikeWeights {
+            return Verdict(
+                confidence: .ambiguous, candidates: [.originalWeight, .remainingWeight, .grossWeight, .usedWeight],
+                reason: "These look like weights. Say which weight they are, or leave them out.")
+        }
+        return fromContents(profile)
     }
 
     /// A column with an unknown or missing heading. Only descriptive fields are ever suggested.

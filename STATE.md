@@ -1,30 +1,41 @@
 # State
 
-As of 2026-12-26. Version 1.1.0 (build 2). **A beta test build is publicly downloadable. It is not ready to be
-relied on:** no real printer has been tried, the first real spreadsheet failed to import in 1.0.0 and has not
-been seen, and the app is not signed by Apple.
+As of 2026-12-28. Version 1.2.0 (build 4), **built and committed locally; not pushed or published.** The
+public download is still 1.1.0. It is not ready to be relied on: no real printer has been tried, nothing has
+been delivered from GitHub, and the app is not signed by Apple.
 
 ## Where things are
 
 | What | Where |
 |---|---|
-| Source | <https://github.com/nglippa/smart-spool> (public, branch `main`) |
-| Download | [1.1.0 beta release](https://github.com/nglippa/smart-spool/releases/tag/v1.1.0-beta.1), tag `v1.1.0-beta.1` |
-| Disk image | `SmartSpool-1.1.0-unsigned-dev.dmg`, about 6 MB, universal (arm64 and x86_64), ad-hoc signed, not notarized |
-| SHA-256 | `c611c57e2f6ccbda0795d5afa92c27e9320c320ad8982e4d5fbd8073019a41c5` |
+| Source | branch `spoollore-macos-filament-app`, ahead of GitHub's `main` |
+| New disk image | `dist/SmartSpool-1.2.0-unsigned-dev.dmg`, about 8 MB, universal (arm64 and x86_64), ad-hoc signed, not notarized |
+| SHA-256 | `b5f3811bfbeda9447aa4b69b53f57301a1cc5de995961a4023d6232654299c43` |
+| Public download | [1.1.0 beta release](https://github.com/nglippa/smart-spool/releases/tag/v1.1.0-beta.1) |
 
 The image includes [docs/INSTALL.md](docs/INSTALL.md) as "Read Me First". `scripts/release.sh` rebuilds it
-into `dist/`, which is not in the repository.
+into `dist/`, which is not in the repository. What changed: [docs/RELEASE_NOTES.md](docs/RELEASE_NOTES.md).
 
-## New in 1.1.0: spreadsheet import
+## In-app updates
 
-The first beta user could not import their spreadsheet: the columns did not line up. The importer was rebuilt
-as a step-by-step window that matches columns by heading and contents, asks when unsure, finds the heading
-row, leaves out totals, explains each bad cell, offers templates and can save column choices. It uses fixed
-rules on the Mac. Design: [docs/superpowers/specs/2026-12-26-spreadsheet-import-design.md](docs/superpowers/specs/2026-12-26-spreadsheet-import-design.md).
+1.2.0 (build 4) updates itself with Sparkle from `appcast.xml` on `main`. **That file does not exist yet**, so
+until a release is published a manual check reports an error. There is one channel: GitHub's "pre-release" tick
+changes nothing. The signed feed for this image is `dist/appcast-v1.2.0-beta.1.xml`. An encrypted copy of
+the signing key was made on 2026-12-28; restoring from it has not been tried. The staged steps for publishing:
+[docs/RELEASING.md](docs/RELEASING.md).
 
-**Not yet known:** whether it reads that user's spreadsheet. Get the file, and keep a fixture with its layout
-and made-up values.
+## New in 1.2.0
+
+From the first beta user's feedback: spool context menus and a Spool menu; editing, deleting and restoring
+finished prints with a preview of each spool's change; a visual column-mapping import with paste from a
+spreadsheet; upgrade protection. Design:
+[docs/superpowers/specs/2026-12-27-beta-feedback-design.md](docs/superpowers/specs/2026-12-27-beta-feedback-design.md).
+
+**The beta user's spreadsheet** has a column group per spool with prints listed underneath, which the importer
+now reads as one spool per group. A CSV copy of it gave every spool an amount matching the sheet's totals,
+checked outside the repository; tests use made-up values in the same layout. Not yet done by the user, or from
+an `.xlsx` of the real file. Spools without a size in their name are assumed to be 1 kg. Further printer
+integrations are postponed until this feedback is settled.
 
 ## What it does
 Spool inventory with an append-only ledger (no double deductions, nothing below zero), G-code, bgcode and
@@ -41,18 +52,20 @@ Flashforge support was added after the feature freeze, at the owner's request. D
 
 | Area | Status | Evidence or what is missing |
 |---|---|---|
-| Automated tests | **Pass**, with a gap | 216 package and 4 app tests; 14 screen-driven tests each passed, over two runs |
+| Automated tests | **Pass**, with a gap | 346 package and 4 app tests. All 22 app screen tests (across two runs) and 5 update-window tests have passed |
 | Inventory accounting | **Pass** (automated) | ledger, randomized model, simulated physical spools, concurrency |
 | Crash, damaged data, restore | **Pass** (automated, restore also by hand) | power loss not tested |
-| Independent review | **Gap** | three rounds before Flashforge; the last round's fixes and all Flashforge code were self-reviewed only |
+| Independent review | **Gap** | corrections, upgrades and import reviewed for 1.2.0; the last fixes and all Flashforge code were not reviewed again |
 | PrusaSlicer | **Pass** (real slicer 2.9.8, window and command line) | sending to a printer not tried |
 | Orca-Flashforge files | **Pass** (real slicer 1.6.1, command line) | its window was not driven |
 | Visual | **Reviewed** | earlier screens on screen; Flashforge screens from offscreen renders |
 | Accessibility | **Unverified** | no VoiceOver, keyboard-only or large-text check by a person |
-| Install from DMG | **Pass on this Mac** (earlier build) | not a browser download, a second Mac, Intel hardware or an update |
+| Install from DMG | **Pass on this Mac** (earlier build) | not a browser download, a second Mac or Intel hardware |
+| In-app updates | **Partial** | update, failure and window tests pass with test copies; GitHub delivery not tried |
+| Update from 1.0.0 and 1.1.0 | **Pass on this Mac** (scripted) | records and balances identical; not dragged onto Applications, no second Mac |
 | PrusaLink printer status | **Unverified** | simulated only; no real printer |
 | Flashforge printer status | **Unverified** | simulated only; no real printer |
-| Spreadsheet import | **Unverified** for real use | made-up files and one public Google Sheets sample; screens from offscreen renders |
+| Spreadsheet import | **Pass** for a copy of the beta user's sheet (scripted); **unverified** by a person | amounts match its totals; otherwise made-up files; screens from offscreen renders |
 | Signing and notarization | **Fail** | no Developer ID |
 | Name clearance | **Fail** | an App Store app is called "SmartSpool"; no trademark search |
 
@@ -60,13 +73,13 @@ Details of each check: [TESTING.md](TESTING.md).
 
 ## Acceptance testing
 
-1. Download the 1.1.0 image in a browser, install it, and approve it under System Settings → Privacy & Security.
-   That prompt has not been tried on a downloaded copy.
-2. Install 1.1.0, import the real spreadsheet and compare a few spools with a scale.
-3. Connect the 5M Pro (LAN Only mode, serial number, Printer ID) and follow the checks at the end of
+1. Optionally, one complete screen run on the final build: `scripts/test.sh --gui` (needs your password, an
+   unlocked screen and no input).
+2. Publish in the stages in [docs/RELEASING.md](docs/RELEASING.md).
+3. Import the real spreadsheet on that Mac, and weigh a few spools against the result.
+4. Connect the 5M Pro (LAN Only mode, serial number, Printer ID) and follow the checks at the end of
    [docs/FLASHFORGE.md](docs/FLASHFORGE.md).
-4. Print something, record it, and check the number.
-5. In Orca-Flashforge, paste the post-processing line from SmartSpool's Settings, then use Export G-code.
+5. Print something, record it, correct it, and check the number.
 
 ## Open items
 
@@ -90,6 +103,7 @@ Full statement for users: [docs/LIMITATIONS.md](docs/LIMITATIONS.md).
 - The app must be open to notice a finished print. Printer model is often not reported.
 - A `.3mf` is imported only when sliced and holding one plate. Heatshrink-compressed bgcode metadata is not
   decoded. Zip64 `.xlsx` is rejected.
+- Once 1.2.0 has opened the data, older versions refuse it.
 - A lone `1.234` in a price column is read as a decimal. A weight of `2.345` typed as text in a CSV is read
   as 2345 g, with a warning.
 - A count (weighing or set remaining) cannot be undone once later records depend on it; count again.

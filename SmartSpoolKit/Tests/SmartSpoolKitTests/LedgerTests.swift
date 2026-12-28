@@ -300,8 +300,8 @@ func job(_ grams: [Double], hash: String? = nil) -> PrintJob {
         try await store.importSpools([NewSpool(pla())], fileName: "a.csv")
         #expect(try await store.snapshot().importBatches.count == 1)
         #expect(
-            FileManager.default.fileExists(
-                atPath: directory.appendingPathComponent("SmartSpool-before-upgrade-v1.smartspool").path))
+            try FileManager.default.contentsOfDirectory(atPath: directory.path)
+                .contains { $0.hasPrefix("SmartSpool-before-upgrade-v1-") && $0.hasSuffix(".smartspool") })
     }
 
     @Test func refusesNewerAndForeignDatabases() throws {

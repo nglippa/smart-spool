@@ -47,6 +47,14 @@ struct SpreadsheetImportHelp: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
+                SectionTitle("Supported layouts and limitations")
+                Text("One table on each worksheet, with one row per spool (or a quantity column). Only one worksheet is imported at a time.")
+                Text("Headings go in a single row. Titles above it, section headings and total lines are left out.")
+                Text("Not supported: merged cells, two tables side by side, headings spread over two rows, and formulas that pull from other worksheets or files (only a saved result can be read).")
+                Text("Pasting: copy the cells in your spreadsheet, headings included, then choose Paste From Spreadsheet (⌘V) on the first step. Only the values arrive, not formatting or other worksheets.")
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
                 SectionTitle("Getting a file")
                 Text("Google Sheets: File ▸ Download ▸ Microsoft Excel (.xlsx) or Comma-separated values (.csv).")
                 Text("Excel: File ▸ Save As, then choose Excel Workbook (.xlsx) or CSV.")

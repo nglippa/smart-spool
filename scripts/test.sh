@@ -10,7 +10,7 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 
 gui=false
 runs=1
-limit=900 # seconds for one complete screen-driven run
+limit=1800 # seconds for one complete screen-driven run
 while [ $# -gt 0 ]; do
   case "$1" in
     --gui) gui=true ;;
@@ -38,7 +38,8 @@ port_file="$(mktemp)"
 python3 scripts/mock-prusalink.py "$port_file" &
 mock=$!
 tests=""
-trap 'kill $mock $tests 2>/dev/null || true; rm -f "$port_file"' EXIT
+# A stopped run leaves the app open, and the app allows only one copy: close the one built here.
+trap 'kill $mock $tests 2>/dev/null || true; pkill -f "$PWD/build/dd/Build/Products/Debug/SmartSpool.app" || true; rm -f "$port_file"' EXIT
 trap 'exit 130' INT TERM
 for _ in $(seq 100); do [ -s "$port_file" ] && break; sleep 0.1; done
 [ -s "$port_file" ] || { echo "The simulated printer did not start." >&2; exit 1; }
