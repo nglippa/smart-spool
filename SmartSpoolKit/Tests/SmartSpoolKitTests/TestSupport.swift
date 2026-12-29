@@ -2,9 +2,16 @@ import Compression
 import Foundation
 @testable import SmartSpoolKit
 
-func makeTempDirectory() throws -> URL {
-    let url = FileManager.default.temporaryDirectory
+/// Holds every folder this test run creates; deleted when the test process exits.
+private let testRunDirectory: URL = {
+    atexit { try? FileManager.default.removeItem(at: testRunDirectory) }
+    return FileManager.default.temporaryDirectory
         .appendingPathComponent("SmartSpoolTests-\(UUID().uuidString)", isDirectory: true)
+}()
+
+/// A new, empty folder. Tests need not delete it: it goes when the run ends, pass or fail.
+func makeTempDirectory() throws -> URL {
+    let url = testRunDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     return url
 }
